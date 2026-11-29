@@ -2967,3 +2967,38 @@ button.t-mark-time:hover {
     flex-basis: 100%;
   }
 }
+
+/* The Record screen with no server (#177): a bar with the logo and the upload queue, then Record. */
+
+.offline-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.offline-bar .brand {
+  padding: 0;
+}
+
+.offline-foot {
+  display: flex;
+  align-items: center;
+}
+
+.offline-bar .upload-panel {
+  top: calc(100% + 0.5rem);
+  right: 0;
+  bottom: auto;
+  left: auto;
+}
+
+.offline-shell .notice {
+  margin: 0 0 1.25rem;
+}
