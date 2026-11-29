@@ -3225,6 +3225,47 @@ the library.
 - Step 7: the browser asks before reloading; cancelling keeps the recording
   going. After the reload the upload panel offers to *Recover* it (#165).
 
+## 71. Install the web app and record offline (issue #177)
+
+Use a deployed server (not `pnpm dev`, where the service worker is off),
+Chrome and Safari on macOS with a microphone, and a browser signed in to the
+web app. Under authz-proxy, `/api/public/` must be let past ForwardAuth.
+
+**Steps**
+
+1. Open the library. In Chrome, install the web app from the address bar; in
+   Safari, *File* → *Add to Dock*. Open the installed app.
+2. On *Record*, download the English speech model.
+3. Turn Wi-Fi off (or stop the server). Quit the installed app and open it
+   again.
+4. Open a session link from history, or type `/search` in the address bar
+   of a browser tab.
+5. Record 30 s with *Live transcript* on, and stop.
+6. Record again, and reload during the recording; *Recover* it.
+7. Turn Wi-Fi back on. Wait, or focus the window.
+8. Deploy a new server version while a tab is recording; stop, close every
+   tab of the web app, and open it again online, then offline.
+9. Under authz-proxy: sign out of the proxy (or let the sign-in expire), go
+   offline, record, come back online.
+
+**Expected**
+
+- Step 1: the app opens in its own window with the ConvoScribe icon and
+  name.
+- Steps 3–4: instead of the browser's error page, a page with the logo and
+  *Record*, saying you're offline (or, with the network up and the server
+  down, that the server couldn't be reached). No sidebar or library.
+- Step 5: the live transcript appears; after Stop the upload status in the
+  bar shows the recording waiting.
+- Step 6: the upload panel offers *Recover*, and the recording comes back
+  with its lines.
+- Step 7: both recordings upload and appear in the library with their
+  transcripts. *Try the library again* opens the library.
+- Step 8: the recording isn't disturbed. Afterwards the offline page is the
+  new version's, and recording offline still works.
+- Step 9: the queue says the sign-in has expired; *Sign in again* opens the
+  library through the proxy's sign-in, and the queue then uploads.
+
 ## Troubleshooting
 
 ### 1. QNN errors (DSP not reachable)
