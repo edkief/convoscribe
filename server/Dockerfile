@@ -29,7 +29,9 @@ ENV NODE_ENV=production \
     NODE_OPTIONS=--import=/app/http-timeouts.mjs
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-# Static files the standalone server serves from public/.
+# Static files the standalone server serves from public/: the service worker
+# (#177), and the speech runtime from its own image.
+COPY --from=build --chown=node:node /app/public ./public
 COPY --from=sherpa-wasm --chown=node:node /sherpa-onnx-wasm/ ./public/sherpa-onnx/1.13.8/
 # Applied on startup by src/instrumentation.ts.
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
