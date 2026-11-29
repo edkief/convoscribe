@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { OFFLINE_PATH } from '@/lib/offline-paths';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatBytes, formatLength } from '@/lib/format';
 import { describeError, type QueuedRecording, type QueueStatus } from './record/upload-queue';
@@ -247,8 +248,11 @@ export function UploadQueue() {
                 className="button primary"
                 onClick={() => {
                   // Loading the page again goes through sign-in, the proxy's or the server's; the queue then goes on.
+                  // The offline Record screen (#177) is a static page that never asks, so it goes to the library instead.
                   leaving.current = true;
-                  window.location.reload();
+                  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load, through sign-in
+                  if (window.location.pathname === OFFLINE_PATH) window.location.assign('/');
+                  else window.location.reload();
                 }}
               >
                 Sign in again

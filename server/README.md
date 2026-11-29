@@ -137,7 +137,9 @@ crash also needs Web Locks. Where they are missing, the page says it can't recor
 
 **What survives:**
 
-- **No network.** Recording and transcription need none. A lost connection
+- **No network.** Recording and transcription need none, and the web app
+  opens on *Record* without one (see *Installing, and recording offline*,
+  below). A lost connection
   during upload pauses it, and it resumes from the parts the server already
   has: at once when the browser says it is back online, else after a wait of
   2 s, doubling to a minute.
@@ -169,6 +171,28 @@ there. Only leaving the web app itself (reloading, closing the tab, signing out
 or following a link to another site in the same tab) would end it, and the
 browser warns first. If you go ahead, the recording can be recovered as above.
 The browser also warns before you leave while recordings wait to upload.
+
+**Installing, and recording offline** (#177). The web app can be installed:
+*Install* in Chrome's address bar (or ⋮ → *Cast, save and share* → *Install
+page as app*), *File* → *Add to Dock* in Safari. Installed or not, it works
+with no connection once opened online since the server was last updated: a
+service worker (`public/sw.js`) keeps this version's scripts and a Record page
+of its own (`/offline`). When a page can't be loaded, because there is no
+network or a proxy says the server is down, that page is shown instead: it
+records, makes the live transcript with a speech model already downloaded,
+and lists the waiting uploads and any recording to recover. Recordings made
+there upload once the server can be reached and the browser is signed in; if
+the sign-in has expired, *Sign in again* opens the library through sign-in.
+The library, search, sessions, talking points, the admin pages and the
+language model need the server, as do downloading a speech model and
+signing in. The service worker keeps nothing of yours, only the web app's
+own files, and never answers for the API. It doesn't run in development
+(`pnpm dev`).
+
+A new server version takes over once every tab of the web app has been
+closed, so a tab that is recording keeps its own scripts. Under authz-proxy,
+installing needs `/api/public/` let past ForwardAuth (step 3 of *Device
+sign-in*): browsers fetch the manifest and its icons without cookies.
 
 **Waiting uploads.** The status line in the sidebar (or the top bar) shows what
 is uploading. It opens a panel listing every recording still on this computer:
@@ -371,6 +395,9 @@ The `api-key` mode's one user is the admin, and can be limited the same way.
 | Endpoint | Auth | Response |
 |---|---|---|
 | `GET /api/health` | none | `200 {"status":"ok"}` |
+| `GET /api/public/v1/offline` | none | `200 {"build":"…","urls":["/offline",…]}`: what the service worker keeps for recording offline (#177); `503` if the build's files can't be read |
+| `GET /api/public/v1/app/manifest` | none | the web app manifest (#177) |
+| `GET /api/public/v1/app/icon/<size>` | none | the web app's icon as a PNG, `<size>` 180, 192 or 512 |
 | `GET /api/public/v1/sign-in` | none | `200 {"authzProxy":{"url":"…","clientId":"…","roles":[…]\|null}}`, or `{"authzProxy":null}` without device sign-in; see *Device sign-in* |
 | `GET /api/sync/v1/whoami` | `Authorization: Bearer <key>` | `200 {"owner":"…"}`, or `401` with `WWW-Authenticate: Bearer` |
 
@@ -765,8 +792,11 @@ To turn it on:
    `/api/public/` (`pathType: Prefix`) and without that annotation.
    Traefik ranks the longer rule first, so it wins over the main Ingress's `/`.
 
-   Only that route is public; it names the proxy, the client and the
-   roles, none of them secret. Everything else stays behind ForwardAuth.
+   Only that prefix is public: the device sign-in hints (the proxy, the
+   client and the roles), and the web app's manifest, icons and list of
+   static files (#177), none of them secret. It also lets the web app be
+   installed (*Installing, and recording offline*). Everything else stays
+   behind ForwardAuth.
 
 To check: `curl https://sync.example.com/api/public/v1/sign-in` shows the
 proxy's address and the client. A redirect to the sign-in page, or `401`,
