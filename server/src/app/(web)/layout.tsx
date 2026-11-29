@@ -1,11 +1,19 @@
 import '@fontsource-variable/inter';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { iconUrl, MANIFEST_URL } from '@/lib/web-app-manifest';
 import { pageLocale } from '@/lib/web-identity';
 import { TimeZoneCookie } from './_components/TimeZoneCookie';
 import './web.css';
 
-export const metadata: Metadata = { title: { default: 'ConvoScribe', template: '%s · ConvoScribe' }, robots: { index: false } };
+export const metadata: Metadata = {
+  title: { default: 'ConvoScribe', template: '%s · ConvoScribe' },
+  robots: { index: false },
+  // Installable (#177): the manifest and icons are public, see MANIFEST_URL.
+  manifest: MANIFEST_URL,
+  icons: { apple: iconUrl(180) },
+  appleWebApp: { capable: true, title: 'ConvoScribe', statusBarStyle: 'default' },
+};
 
 export const viewport: Viewport = {
   themeColor: [
