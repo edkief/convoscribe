@@ -3190,6 +3190,41 @@ of 20 s or more without a pause.
   empty, then every line is there.
 - Step 7: live captions come from Kroko / Nemotron again.
 
+## 70. Keep recording while browsing the web app (issue #175)
+
+Use the web app in Chrome or Safari on a computer with a microphone, with
+the English speech model downloaded on *Record*, and at least one session in
+the library.
+
+**Steps**
+
+1. On *Record*, start recording with *Live transcript* on, and speak for a
+   few seconds.
+2. While speaking, open *All sessions*, then a session, and play it for a moment.
+3. Search for a word from the sidebar, then filter the library by a date and
+   *Clear*.
+4. Open *Talking points* and *Trash*, then click the recording indicator in
+   the sidebar.
+5. Go to the library again and stop from the indicator.
+6. Narrow the window below 1200 px, record again and open a session.
+7. While recording, reload the page; first cancel, then reload anyway.
+   Open the upload panel.
+
+**Expected**
+
+- Steps 2–4: no link or form is held, and the browser never asks before
+  leaving. The sidebar shows a pulsing red dot, *Recording* and the time,
+  which keeps counting. The search and filters show their results without a
+  full page load (the indicator stays and keeps counting).
+- Step 4: *Record* shows the running recording: its clock, the level, every
+  transcript line spoken while away, and the partial line. While there, the
+  indicator is not a link.
+- Step 5: the indicator shows *Saving…*, then disappears; the recording
+  uploads and appears in the library with its transcript.
+- Step 6: the top bar shows the dot, the time and Stop (without the word).
+- Step 7: the browser asks before reloading; cancelling keeps the recording
+  going. After the reload the upload panel offers to *Recover* it (#165).
+
 ## Troubleshooting
 
 ### 1. QNN errors (DSP not reachable)
