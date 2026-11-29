@@ -2,6 +2,7 @@ import '@fontsource-variable/inter';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { iconUrl, MANIFEST_URL } from '@/lib/web-app-manifest';
+import { ServiceWorker } from '../(web)/_components/ServiceWorker';
 import '../(web)/web.css';
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default function OfflineLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
+        <ServiceWorker />
         {children}
       </body>
     </html>

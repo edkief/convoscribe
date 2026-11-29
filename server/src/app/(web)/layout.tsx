@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { iconUrl, MANIFEST_URL } from '@/lib/web-app-manifest';
 import { pageLocale } from '@/lib/web-identity';
+import { ServiceWorker } from './_components/ServiceWorker';
 import { TimeZoneCookie } from './_components/TimeZoneCookie';
 import './web.css';
 
@@ -28,6 +29,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <ServiceWorker />
         <TimeZoneCookie current={zoneKnown ? zone : undefined} />
         {children}
       </body>
