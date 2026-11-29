@@ -160,8 +160,15 @@ crash also needs Web Locks. Where they are missing, the page says it can't recor
   page asks the browser to keep the storage persistent, which it may grant
   to a site you use.
 
-The page warns before you leave it while recording or while recordings wait to
-upload. Links that would end a recording are held until you stop.
+**Recording while you browse** (#175). The recording belongs to the tab, not
+the Record page: you can open the library, a session, search or anything else
+in the web app while it runs, and the live transcript keeps going. The sidebar
+(or the top bar) shows that a recording is running and for how long. Click it
+to go back to *Record*, with the transcript so far, or stop the recording
+there. Only leaving the web app itself (reloading, closing the tab, signing out
+or following a link to another site in the same tab) would end it, and the
+browser warns first. If you go ahead, the recording can be recovered as above.
+The browser also warns before you leave while recordings wait to upload.
 
 **Waiting uploads.** The status line in the sidebar (or the top bar) shows what
 is uploading. It opens a panel listing every recording still on this computer:

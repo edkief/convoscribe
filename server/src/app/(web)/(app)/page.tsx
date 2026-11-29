@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Form from 'next/form';
 import Link from 'next/link';
 import { dayLabel, dayStart, formatLength, formatTime, today } from '@/lib/format';
 import { decodeCursor, encodeCursor, listSessions, listTags, type SessionListItem } from '@/lib/session-index';
@@ -48,7 +49,8 @@ export default async function LibraryPage({ searchParams }: PageProps<'/'>) {
           <p className="eyebrow">{tag ? 'Tag' : 'Library'}</p>
           <h1>{tag ?? 'All sessions'}</h1>
         </div>
-        <form className="toolbar" method="get" action="/">
+        {/* Navigates in the app, so a recording keeps going (#175); remounted per filter, so its fields follow the page. */}
+        <Form key={`${tag ?? ''}|${from ?? ''}|${to ?? ''}`} className="toolbar" action="/">
           <label className="field narrow-only">
             <span>Tag</span>
             <select name="tag" defaultValue={tag ?? ''}>
@@ -76,7 +78,7 @@ export default async function LibraryPage({ searchParams }: PageProps<'/'>) {
               Clear
             </Link>
           )}
-        </form>
+        </Form>
       </header>
 
       {sessions.length === 0 ? (

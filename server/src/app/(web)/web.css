@@ -626,6 +626,82 @@ a.chip:hover {
   color: var(--text-3);
 }
 
+/* The recording in progress, in the app frame on every page (#175) */
+
+.recording-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 0.82rem;
+}
+
+.recording-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.recording-label:hover .recording-word {
+  text-decoration: underline;
+}
+
+.recording-label .spin {
+  animation: reach-spin 0.9s linear infinite;
+}
+
+.recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: recording-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes recording-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.recording-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-stop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.recording-stop:hover {
+  background: var(--surface-3);
+}
+
+.recording-stop .record-square {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recording-dot {
+    animation: none;
+  }
+}
+
 /* Recordings uploading from the web app (#164), and their panel (#165) */
 
 .upload-status {
@@ -2766,9 +2842,15 @@ button.t-mark-time:hover {
   }
 
   .side-foot {
+    grid-auto-flow: column;
+    align-items: center;
     margin-left: auto;
     padding: 0;
     border: 0;
+  }
+
+  .recording-word {
+    display: none;
   }
 
   .account {

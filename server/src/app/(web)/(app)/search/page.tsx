@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Form from 'next/form';
 import Link from 'next/link';
 import { dayLabel, formatLength, formatTime } from '@/lib/format';
 import { decodeCursor, encodeCursor } from '@/lib/session-index';
@@ -133,13 +134,14 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           <h1>{q ? `“${q}”` : 'Search your sessions'}</h1>
         </div>
       </header>
-      <form className="search-box" method="get" action="/search" role="search">
+      {/* Navigates in the app, so a recording keeps going (#175). */}
+      <Form key={q} className="search-box" action="/search" role="search">
         <IconSearch size={18} />
         <input type="search" name="q" defaultValue={q} placeholder="Words from a transcript, summary, title or speaker" aria-label="Search your sessions" maxLength={200} />
         <button type="submit" className="button">
           Search
         </button>
-      </form>
+      </Form>
 
       {!q ? (
         <p className="muted">Every word has to be in the same line, summary, title or speaker name. The start of a word is enough, and case and accents don&apos;t matter.</p>
