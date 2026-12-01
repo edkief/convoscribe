@@ -443,7 +443,7 @@ key as the API key.
 
 | Endpoint | Passed to the upstream as |
 |---|---|
-| `GET /api/sync/v1/config` | Not passed on. `200 {"llm": {"model"} \| null, "transcription": {"model"} \| null, "decision": {"model"} \| null}`: what this server offers the caller, `model` being `LLM_MODEL`, `ASR_MODEL` or `DECISION_MODEL` (null when not set); a service the caller wasn't given is null (#145), and the route answers users without sync too. It never names an upstream address or key. An older server answers `404`, meaning it offers nothing |
+| `GET /api/sync/v1/config` | Not passed on. `200 {"llm": {"model", "jobs": true} \| null, "transcription": {"model"} \| null, "decision": {"model"} \| null}`: what this server offers the caller, `model` being `LLM_MODEL`, `ASR_MODEL` or `DECISION_MODEL` (null when not set), and `jobs` that the language model also runs jobs (#179, below); a service the caller wasn't given is null (#145), and the route answers users without sync too. It never names an upstream address or key. An older server answers `404`, meaning it offers nothing |
 | `GET /api/ai/v1/llm/models` | `GET <LLM_UPSTREAM_URL>/models` |
 | `POST /api/ai/v1/llm/chat/completions` | `POST <LLM_UPSTREAM_URL>/chat/completions` |
 | `GET /api/ai/v1/asr/models` | `GET <ASR_UPSTREAM_URL>/models` |
@@ -477,6 +477,17 @@ with the sync key, and the config answer gains `"decision": {"model"} | null`
   being held in memory. A caller going away, or *Stop generating*, cancels
   the upstream call. The server waits up to 15 minutes for the upstream to
   answer or to send more, as the app does.
+- **Keepalives (#179).** A model reading a long prompt, or queued behind
+  another request, can send nothing for minutes, and every hop on the way
+  (the reverse proxy, the phone's network) may close a silent connection.
+  A chat completion asking for server-sent events (`Accept:
+  text/event-stream`) therefore gets `: keepalive` comment lines after 15
+  seconds of silence, which every SSE client ignores. If the upstream
+  hasn't even answered after 10 seconds, the server answers `200` itself
+  and keeps the stream alive until it does; a failure after that comes as
+  an OpenAI-style error event, `data: {"error": {"code", "message"}}` (the
+  upstream's own error object for a `4xx` it passes back), since the status
+  is already sent. The web app's NDJSON routes send an empty line instead.
 - A service with no upstream answers `404 not_offered`, and one the user
   wasn't given `403 service_not_allowed` (#145, see *Services per user*).
 - An upstream `400`, `404`, `413`, `422` or `429` is passed back as it is:
@@ -486,6 +497,24 @@ with the sync key, and the config answer gains `"decision": {"model"} | null`
   `upstream_unreachable` (no connection, or no answer in time). A `502` is
   never a bad sync key, which stays `401`. The detail is only in the server
   log, as a line starting `ai proxy:`.
+
+**Language-model jobs** (#179) are chat completions the server runs on its
+own, for answers that may take longer than a connection lasts: a device
+starts one, follows its text as it comes, and after losing the connection
+(or the screen that asked) follows it again from where it got to. The
+model is asked once. They need the language model, and act for the key's
+owner only; another owner's job, or one that's gone, is `404`.
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `POST /api/ai/v1/jobs/chat/completions` | An OpenAI-style chat request, up to 2 MB, of which only `messages` (system, user and assistant turns with text) counts: the server's model answers as it does for the web app. `X-Convoscribe-Reasoning: low` as for the proxy | `202 {"id"}`. `429 too_many_jobs` with `LLM_JOBS_PER_OWNER` of the owner's jobs running, `400 invalid_body`, `404 not_offered` |
+| `GET /api/ai/v1/jobs/<id>?from=<n>` | `from`: characters of the answer already read, default 0 | NDJSON: `{"text","from"}` with the answer from offset `from`, live while the job runs, then `{"done":true}` or `{"error"}`: an upstream code as for the proxy, `empty_reply`, `cancelled`, or `interrupted` when the server restarted under the job. Empty lines are keepalives. Going away ends the stream, never the job |
+| `DELETE /api/ai/v1/jobs/<id>` | | `204`: a running job is cancelled (its upstream call too) and kept as `cancelled`; a finished one is forgotten, as a device does once it has saved the answer |
+
+A job's answer is saved in Postgres (`llm_jobs`) at most every second while
+it runs, never its request. Jobs running when the server stops end as
+`interrupted` at the next start, and finished jobs are deleted a day after
+they finish.
 
 **Web** routes are what the web app's pages call. They take the browser's
 sign-in (a Bearer key works too), answer `401` without it, and refuse a
@@ -731,6 +760,7 @@ exits with the list of problems if any is missing or invalid.
 | `LLM_UPSTREAM_KEY` | no | The key sent to it, never to a device. Leave blank for an upstream that needs none. |
 | `LLM_MODEL` | no | The model devices should use, reported by `GET /api/sync/v1/config`. The web app's summaries use it too, else the first model the upstream lists. |
 | `LLM_LOW_REASONING` | no | How talking-point checks ask the language model for little reasoning (#136): a JSON object merged into those chat requests, from devices (marked `X-Convoscribe-Reasoning: low`) and from the web app's *Check points*. Every model has its own switch, e.g. `{"chat_template_kwargs":{"reasoning_strength":"none"}}` (Muse Glimmer on llama.cpp), `{"chat_template_kwargs":{"enable_thinking":false}}` (Qwen3 on llama.cpp), `{"reasoning_effort":"low"}` (OpenAI's reasoning models). Change it with the model. Unset sends them as they come. Anything but a JSON object, or set without `LLM_UPSTREAM_URL`, is refused at startup. |
+| `LLM_JOBS_PER_OWNER` | no | How many language-model jobs (#179) one user may have running at once: default `2`, at least `1`. A small model server answers one at a time anyway; more only queue there. |
 | `LLM_MAX_TRANSCRIPT_CHARS` | no | How much transcript one summary or question call from the web app sends (#117, #118), as the app's *Max transcript characters*: default `24000`, at least `1000`. A longer transcript is summarised in parts, and a question about it is answered from its most relevant parts. |
 | `ASR_UPSTREAM_URL`, `ASR_UPSTREAM_KEY`, `ASR_MODEL` | no | The same for an OpenAI-compatible transcription server, e.g. `http://parakeet-asr.asr:8000/v1`. A key or model without its URL is refused at startup. |
 | `DECISION_UPSTREAM_URL`, `DECISION_UPSTREAM_KEY`, `DECISION_MODEL` | no | A laya decision service for talking-point checks (#101), e.g. `http://laya.llama:8080`: the base `/v1/systemone` hangs off, laya-serve 0.4.22 or later. `DECISION_MODEL` is the laya model (`english` or `multilingual`); blank lets laya pick by language. Offered to devices, and used by the web app's *Check points* when `DECISION_FOR_TALKING_POINTS` is on. A key or model without its URL is refused at startup. |
@@ -837,6 +867,21 @@ unless a `buffering` middleware sets one; check its entry point
 versions). For the
 language model, the proxy must not buffer the streamed answer. The
 upstream itself must accept the same upload size and time.
+
+Language-model answers can take minutes too: a long prompt (the app's
+*Ask across sessions* sends up to its *Max transcript characters* of
+excerpts) is read before the first token, a request waits for a free slot
+behind another, and a reasoning model thinks before it answers. Measured on
+a llama.cpp server with a 60,000-character prompt, the first byte came 21
+seconds after the request with the slot free, and 54 seconds when queued
+behind another request, whose response headers alone took 48 seconds. The
+server's keepalives (#179) keep such a stream from looking idle, so an idle
+limit of 15 seconds or more on the proxy is enough. A limit on a request's
+*total* time is not: the app runs its long calls (*Ask across sessions*,
+summaries) as jobs when the server offers them, which a dropped connection
+doesn't end, but a third-party client streaming
+`/api/ai/v1/llm/chat/completions` still needs the proxy to allow as long as
+its longest answer.
 
 The server's image lifts Node's 5-minute limit on receiving a request,
 through `http-timeouts.mjs` (loaded by `NODE_OPTIONS`); a connection is

@@ -3266,6 +3266,50 @@ web app. Under authz-proxy, `/api/public/` must be let past ForwardAuth.
 - Step 9: the queue says the sign-in has expired; *Sign in again* opens the
   library through the proxy's sign-in, and the queue then uploads.
 
+## 72. Long model answers through the sync server (issue #179)
+
+Use a deployed sync server with a language model (this build or later), the
+app connected to it with *Use the server's services* on and its language
+model chosen, a dozen or more past sessions, and *Max transcript
+characters* at 60000 or more, so *Ask across sessions* sends a long prompt.
+
+**Steps**
+
+1. After updating the server, bring the app back to the foreground more than
+   an hour after its last check (or save the sync key again in Settings), so
+   it reads that the server runs jobs.
+2. In *Ask across sessions*, ask a question that needs several sessions
+   (*What did we decide about the budget, across all meetings?*). While the
+   answer streams, go back to Home, wait 30 s, and open Ask again.
+3. Ask another question, and turn on airplane mode as soon as the first words
+   show. Wait a minute, turn it off.
+4. Ask another question, and swipe the app away from recents while it
+   answers. Wait two minutes, open the app and Ask.
+5. Ask another question and tap *Stop*.
+6. Summarise a long session (an hour or more) and lock the phone while it
+   writes; unlock after a minute.
+7. On the server, `curl -N` a streamed chat completion with a long prompt
+   (`-H 'Accept: text/event-stream'`, `"stream": true`) through the reverse
+   proxy.
+8. Point the app at its own language model endpoint instead, and repeat
+   step 2.
+
+**Expected**
+
+- Step 2: the answer keeps going: Ask shows it still streaming, or already
+  saved with its citations. It is never asked twice (the server log shows
+  one call).
+- Step 3: the answer pauses, then carries on from where it was, without
+  repeating or losing words.
+- Step 4: Ask shows the answer, saved with its citations, without asking
+  again.
+- Step 5: the answer stops; the question stays and *Retry* asks again.
+- Step 6: the summary finishes and is saved.
+- Step 7: `: keepalive` lines arrive every 15 s while the model reads the
+  prompt, then the answer; the proxy doesn't cut the stream.
+- Step 8: Ask works as before; leaving the screen stops the answer, as it
+  always did with your own endpoint.
+
 ## Troubleshooting
 
 ### 1. QNN errors (DSP not reachable)
