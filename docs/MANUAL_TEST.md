@@ -3310,6 +3310,58 @@ characters* at 60000 or more, so *Ask across sessions* sends a long prompt.
 - Step 8: Ask works as before; leaving the screen stops the answer, as it
   always did with your own endpoint.
 
+## 73. Ask across sessions in the web app (issue #180)
+
+Use a deployed sync server with a language model, signed in to its web app,
+with a dozen or more synced sessions in at least two languages, some tagged
+and some with named speakers. For steps 6 to 9, also set up an embeddings
+service serving EmbeddingGemma 300m (`EMBEDDING_UPSTREAM_URL`, see the
+server README, *Embeddings*) and restart the server.
+
+**Steps**
+
+1. Open *Ask* in the sidebar (on a phone-width window, the sparkle icon at
+   the top). Ask a question several sessions answer (*What did we decide
+   about the budget?*).
+2. Tap a citation chip under the answer.
+3. Ask a follow-up (*and who said it?*).
+4. Pick a language, *Last 7 days*, a speaker and a tag in turn, asking the
+   same question each time. Then pick filters no session passes.
+5. Ask a question and, while it is being written, go to the library, wait
+   30 s, and come back to *Ask*. Ask another and tap *Stop*, then *Ask
+   again*. Delete a session an answer cites, then reload *Ask*.
+6. With the embeddings service: watch the server log after the restart.
+7. Ask a question in other words than any session uses (*when are we
+   relocating?* about a session that says *office move*), in a language
+   other than that session's too.
+8. Record a new session in the web app or on a phone, wait a minute, and ask
+   about it by meaning.
+9. Stop the embeddings service and ask again. Start it again.
+10. *Clear history*.
+
+**Expected**
+
+- Step 1: the answer streams in, then shows chips naming each cited session,
+  its day and moment, and *Based on N excerpts from M sessions*.
+- Step 2: the session opens at the cited line.
+- Step 3: the answer follows on from the first (the earlier exchange was
+  sent along).
+- Step 4: the answer only draws on sessions passing the filters, and the
+  question shows the filters under it. With none passing: *No session passes
+  these filters.*
+- Step 5: the answer is there (or still streaming) when you come back.
+  *Stop* stops it and keeps the question; *Ask again* answers it. The
+  deleted session's chip shows *Session deleted* and links nowhere.
+- Step 6: `semantic index:` lines count the sessions to index, then the
+  sessions indexed, until none are left.
+- Step 7: the session is cited, and the answer says *matched by meaning*.
+- Step 8: it is found by meaning once indexed. Before that, the answer says
+  one session was matched by words only.
+- Step 9: the answer still comes, from words alone, without *matched by
+  meaning*; the log says the service failed, then indexing carries on once
+  it is back.
+- Step 10: the history is empty. Sessions are unaffected.
+
 ## Troubleshooting
 
 ### 1. QNN errors (DSP not reachable)
