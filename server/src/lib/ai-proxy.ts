@@ -189,8 +189,8 @@ export function keepaliveInterval(): number {
 }
 
 /**
- * A stream that sends what `source` sends, plus a keepalive whenever it has
- * been silent for `keepaliveMs` between two lines. `source` is a promise
+ * A stream that sends what `source` sends, after a keepalive, plus another
+ * whenever it has been silent for `keepaliveMs` between two lines. `source` is a promise
  * when the upstream hasn't answered yet; keepalives are sent meanwhile.
  * Cancelling the stream, or `signal`, cancels `source`.
  */
@@ -215,6 +215,9 @@ function keptAlive(source: Promise<ReadableStream<Uint8Array> | Uint8Array>, sig
         if (err) controller.error(err);
         else controller.close();
       };
+      // Next sends no headers before the first bytes: send some now, so
+      // every hop sees the answer begin however long the model takes.
+      send(KEEPALIVE);
       timer = setInterval(
         () => {
           if (atLineEnd && Date.now() - lastSent >= keepaliveMs) send(KEEPALIVE);

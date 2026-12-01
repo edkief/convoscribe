@@ -7,7 +7,7 @@ import { llmJobs } from '@/db/schema';
 import { db } from '@/lib/db';
 import { stubServerEnv } from '@/test/env';
 import { ctx, request, setupSyncServer } from '@/test/http';
-import { answer, events, fakeLlm, type Reply } from '@/test/llm-upstream';
+import { answer, events, fakeLlm, firstEvent, type Reply } from '@/test/llm-upstream';
 import { expireJobs, JOB_KEPT_MS, recoverJobs, settleJobs } from './llm-jobs';
 
 setupSyncServer();
@@ -79,8 +79,7 @@ describe('language-model jobs (#179)', () => {
     const abort = new AbortController();
     const reader = (await get(id, '', { signal: abort.signal })).body!.getReader();
     state.next();
-    const first = JSON.parse(new TextDecoder().decode((await reader.read()).value));
-    expect(first).toEqual({ text: 'one ', from: 0 });
+    expect(await firstEvent(reader)).toEqual({ text: 'one ', from: 0 });
     abort.abort();
     await reader.cancel();
 

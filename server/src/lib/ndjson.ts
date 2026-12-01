@@ -29,6 +29,9 @@ export function ndjsonResponse<E extends object>(req: Request, label: string, ru
         sentAt = Date.now();
       };
       const send = (event: E | { error: string }) => write(JSON.stringify(event));
+      // Next sends no headers before the first bytes: an empty line now
+      // lets the page see the answer begin.
+      write('');
       const every = keepaliveInterval();
       timer = setInterval(
         () => {

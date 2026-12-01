@@ -285,16 +285,17 @@ describe('keeping a stream of events alive (#179)', () => {
       req.on('end', async () => {
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         res.write('data: one\n\n');
-        await wait(150);
+        await wait(200);
         res.write('data: tw');
-        await wait(150);
+        await wait(200);
         res.end('o\n\ndata: [DONE]\n\n');
       });
     };
     const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
     expect(res.status).toBe(200);
     const text = await readAll(res);
-    expect(text).toMatch(/^data: one\n\n(: keepalive\n\n)+data: two\n\ndata: \[DONE\]\n\n$/);
+    // One at once, so the answer visibly starts; then one every 30 ms of silence, never mid-line.
+    expect(text).toMatch(/^: keepalive\n\ndata: one\n\n(: keepalive\n\n){3,}data: two\n\ndata: \[DONE\]\n\n$/);
   });
 
   it('answers 200 with keepalives when the model is slow to answer at all, then passes its events', async () => {
@@ -310,7 +311,7 @@ describe('keeping a stream of events alive (#179)', () => {
     const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('text/event-stream');
-    expect(await readAll(res)).toMatch(/^(: keepalive\n\n)+data: late\n\ndata: \[DONE\]\n\n$/);
+    expect(await readAll(res)).toMatch(/^(: keepalive\n\n){3,}data: late\n\ndata: \[DONE\]\n\n$/);
   });
 
   it('turns a late failure into an error event, without the upstream detail', async () => {
