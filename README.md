@@ -1239,8 +1239,10 @@ and `SHA256SUMS` to `dist/whisper-litert/`, printing the sizes
 (one download per file, no archive) to
 https://huggingface.co/edkief/whisper-large-v3-turbo-litert, and
 `WHISPER_GPU_BASE` is pinned to the upload's revision.
-LiteRT 2.x is not used: its Kotlin API is built with Kotlin 2.4, which
-this project's Kotlin 2.0 cannot read.
+The app has been on Kotlin 2.4 since #190, so it can read LiteRT 2.x's
+Kotlin API (`CompiledModel`). The GPU path still uses LiteRT 1.4.2's
+`Interpreter`; moving it to 2.x (which reuses the `litert` artifact
+coordinate) belongs with the Tensor NPU work in #186.
 
 ### Live Whisper (experimental)
 
