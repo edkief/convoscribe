@@ -22,7 +22,7 @@ TOOLS="${CONVOSCRIBE_TOOLCHAIN:-$(
 )}"
 ANDROID_HOME="$TOOLS/Android/Sdk"
 ANDROID_NDK_VERSION="27.2.12479018"
-GRADLE_VERSION="8.11.1"
+GRADLE_VERSION="8.14.8"
 JDK_VERSION="17"
 # Keep NODE_VERSION's major and PNPM_VERSION in step with server/Dockerfile
 # and server/package.json ("packageManager").
