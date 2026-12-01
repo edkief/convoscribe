@@ -35,16 +35,33 @@ const SKIP_MS = 60 * 60 * 1000;
 
 const key = (owner: string, syncId: string) => `${owner}\u0000${syncId}`;
 
-/** Each owner's index changes, counted, so searches can keep vectors until they change. */
-const versions = new Map<string, number>();
+/**
+ * This process's indexer state. Next bundles this module once for start-up
+ * (`instrumentation.ts`, which runs the loop) and again for the routes (which
+ * nudge it and read versions), so the state lives on `globalThis`, where
+ * every copy finds the same one.
+ */
+type Shared = {
+  /** Each owner's index changes, counted, so searches can keep vectors until they change. */
+  versions: Map<string, number>;
+  /** Sessions left alone until a time, by owner and sync id. */
+  skipped: Map<string, number>;
+  /** Wakes the idle loop. */
+  wake: (() => void) | null;
+  running: boolean;
+};
+const shared: Shared = ((globalThis as { __convoscribeSemanticIndex?: Shared }).__convoscribeSemanticIndex ??= {
+  versions: new Map(),
+  skipped: new Map(),
+  wake: null,
+  running: false,
+});
+const { versions, skipped } = shared;
 
 /** How many times `owner`'s index has changed in this process. */
 export const indexVersion = (owner: string) => versions.get(owner) ?? 0;
 
 const bump = (owner: string) => versions.set(owner, indexVersion(owner) + 1);
-
-/** Sessions left alone until a time, by owner and sync id. */
-const skipped = new Map<string, number>();
 
 /** Live, settled sessions whose vectors are missing or out of date for `modelId`, newest first. */
 export async function pendingSessions(modelId: string, limit: number, now = Date.now()) {
@@ -197,12 +214,9 @@ export async function indexPass(limit = PASS_SIZE, signal?: AbortSignal): Promis
   return { indexed, failed: null, more: work.length === limit };
 }
 
-let wake: (() => void) | null = null;
-let running = false;
-
 /** Tell the loop there may be work: a session was pushed, or vectors came. */
 export function nudgeIndexer() {
-  wake?.();
+  shared.wake?.();
 }
 
 /**
@@ -212,8 +226,8 @@ export function nudgeIndexer() {
  */
 export function startIndexer() {
   const modelId = embeddingModelId();
-  if (!modelId || running) return;
-  running = true;
+  if (!modelId || shared.running) return;
+  shared.running = true;
   void (async () => {
     let backoff = 0;
     let done = 0;
@@ -252,12 +266,12 @@ export function startIndexer() {
           timer.unref();
           // A push wakes an idle loop, never one backing off.
           if (!pass?.failed)
-            wake = () => {
+            shared.wake = () => {
               clearTimeout(timer);
               resolve();
             };
         });
-        wake = null;
+        shared.wake = null;
       }
     }
   })();
