@@ -410,7 +410,7 @@ class EngineCheckViewModel(
     }
 
     /** The semantic search section of the report, empty until it was checked. */
-    /** Where Whisper runs (issue #159), once its card has a status. */
+    /** Where Whisper runs (issues #159, #184), once its card has a status. */
     private fun whisperReport(): String {
         val status = _state.value.whisperStatus ?: return ""
         return buildString {
@@ -422,6 +422,9 @@ class EngineCheckViewModel(
             status.npuBlockedReason?.let { append("npuFailed: ").append(it).append('\n') }
             append("cpuDownloaded: ").append(status.cpuInstalled).append('\n')
             append("cpuChosen: ").append(status.cpuChosen).append('\n')
+            append("processor: ").append(status.processor?.name?.lowercase() ?: "default").append('\n')
+            append("gpuDownloaded: ").append(status.gpuInstalled).append('\n')
+            status.gpuBlockedReason?.let { append("gpuFailed: ").append(it).append('\n') }
             _state.value.whisper?.let { whisper ->
                 if (whisper.error != null) {
                     append("Error: ").append(whisper.error).append('\n')

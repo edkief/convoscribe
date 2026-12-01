@@ -2,6 +2,7 @@ package com.convoscribe.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.convoscribe.asr.WhisperProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -66,12 +67,24 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun whisperOnCpu_defaultOff_andPersists() {
-        // Issue #183: the NPU stays the default where it works.
+    fun whisperProcessor_defaultNone_andPersists() {
+        // Issues #183, #184: the NPU stays the default where it works.
         val repo = newRepository()
-        assertEquals(false, repo.settings.value.whisperOnCpu)
-        repo.update { it.copy(whisperOnCpu = true) }
-        assertEquals(true, newRepository().settings.value.whisperOnCpu)
+        assertEquals(null, repo.settings.value.whisperProcessor)
+        repo.update { it.copy(whisperProcessor = WhisperProcessor.GPU) }
+        assertEquals(WhisperProcessor.GPU, newRepository().settings.value.whisperProcessor)
+    }
+
+    @Test
+    fun whisperOnCpu_fromIssue183_readsAsTheCpu_andIsReplacedOnSave() {
+        prefs.edit().putBoolean(SettingsRepository.KEY_WHISPER_ON_CPU, true).commit()
+        val repo = newRepository()
+        assertEquals(WhisperProcessor.CPU, repo.settings.value.whisperProcessor)
+
+        repo.update { it.copy(whisperProcessor = null) }
+
+        assertEquals(null, newRepository().settings.value.whisperProcessor)
+        assertFalse(prefs.contains(SettingsRepository.KEY_WHISPER_ON_CPU))
     }
 
     @Test

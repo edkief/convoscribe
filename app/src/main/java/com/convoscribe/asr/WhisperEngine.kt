@@ -20,9 +20,33 @@ interface WhisperNpuState {
     fun markFailed(reason: String)
 }
 
-/** Which recognizer Whisper uses on this device right now, and why (issue #159). */
+/**
+ * Whisper's last failure on the GPU (issue #184), written by
+ * [WhisperEngine] and cleared when the GPU is chosen again.
+ */
+interface WhisperGpuState {
+    /** Why Whisper is not using the GPU, or `null`. */
+    fun blockedReason(): String?
+
+    fun markFailed(reason: String)
+
+    /** No GPU on record: nothing ever fails. */
+    object None : WhisperGpuState {
+        override fun blockedReason(): String? = null
+        override fun markFailed(reason: String) = Unit
+    }
+}
+
+/**
+ * The processor the user chose for Whisper (issue #184), or `null` in
+ * the settings for the default: the NPU once it is verified, otherwise
+ * the CPU. [NPU] behaves like the default; it is there to be picked.
+ */
+enum class WhisperProcessor { NPU, GPU, CPU }
+
+/** Which recognizer Whisper uses on this device right now, and why (issues #159, #184). */
 data class WhisperStatus(
-    /** `"npu"`, `"cpu"`, or `null` when Whisper cannot run. */
+    /** `"npu"`, `"gpu"`, `"cpu"`, or `null` when Whisper cannot run. */
     val engine: String?,
     /** The chip's marketing name when it has a published NPU build. */
     val npuChip: String?,
@@ -31,33 +55,43 @@ data class WhisperStatus(
     val npuBlockedReason: String?,
     val cpuInstalled: Boolean,
     /**
-     * *Run Whisper on the CPU* (issue #183) is on, the CPU model is
-     * downloaded and the chip has an NPU build: the CPU is used by choice.
+     * *CPU* is chosen (issue #183), the CPU model is downloaded and the
+     * chip has an NPU build: the CPU is used by choice.
      */
-    val cpuChosen: Boolean = false
+    val cpuChosen: Boolean = false,
+    /** The processor chosen in the settings, `null` for the default. */
+    val processor: WhisperProcessor? = null,
+    /** The GPU build (issue #184) is downloaded. */
+    val gpuInstalled: Boolean = false,
+    /** Why the GPU is not used although it is chosen, or `null`. */
+    val gpuBlockedReason: String? = null
 ) {
     /** The chip has an NPU build, so the NPU download is offered. */
     val npuSupported: Boolean get() = npuChip != null
 
     /** Anything of Whisper is downloaded. */
-    val anyInstalled: Boolean get() = npuInstalled || cpuInstalled
+    val anyInstalled: Boolean get() = npuInstalled || cpuInstalled || gpuInstalled
+
+    /** *GPU* is chosen. */
+    val gpuChosen: Boolean get() = processor == WhisperProcessor.GPU
 }
 
 /**
- * On-device Whisper (issues #158, #159): the NPU build when this chip
- * has one, it is downloaded and the NPU probe ran it cleanly (and no
- * failure is on record since), otherwise the CPU model when it is
- * downloaded.
+ * On-device Whisper (issues #158, #159, #184): the GPU build when *GPU*
+ * is chosen ([processor]) and it is downloaded, with no failure on
+ * record; otherwise the NPU build when this chip has one, it is
+ * downloaded and the NPU probe ran it cleanly (and no failure is on
+ * record since); otherwise the CPU model when it is downloaded. *CPU*
+ * (issue #183) uses the CPU model whenever that is downloaded.
  *
- * A failure on the NPU is recorded in [npuState], so later calls use the
- * CPU until the NPU is checked again, and the same call is retried on the
- * CPU when that model is downloaded; otherwise it is rethrown and the
+ * A failure on the GPU or the NPU is recorded ([gpuState], [npuState]),
+ * so later calls skip it, and the same call is retried on the next
+ * recognizer in that order; when none is left it is rethrown and the
  * caller keeps its live transcript. [describe] names the recognizer that
- * produced the last result, so the session records `npu` or `cpu`.
+ * produced the last result, so the session records `gpu`, `npu` or `cpu`.
  *
- * [onCpu] (issue #183) makes it use the CPU model whenever that is
- * downloaded, even with a verified NPU; what is on record about the NPU
- * is kept, so turning it off goes back to the NPU without a new check.
+ * Choosing *CPU* keeps what is on record about the NPU, so choosing it
+ * again goes back to the NPU without a new check.
  */
 class WhisperEngine(
     private val npu: WhisperRecognizer,
@@ -66,7 +100,10 @@ class WhisperEngine(
     private val npuInstalled: () -> Boolean,
     private val cpuInstalled: () -> Boolean,
     private val npuState: WhisperNpuState,
-    private val onCpu: () -> Boolean = { false }
+    private val processor: () -> WhisperProcessor? = { null },
+    private val gpu: WhisperRecognizer? = null,
+    private val gpuInstalled: () -> Boolean = { false },
+    private val gpuState: WhisperGpuState = WhisperGpuState.None
 ) : FileRecognizer {
 
     @Volatile
@@ -74,21 +111,36 @@ class WhisperEngine(
 
     fun status(): WhisperStatus {
         val chip = npuChip()
+        val choice = processor()
         val npuOn = chip != null && npuInstalled()
         val blocked = npuState.blockedReason()
         val verified = npuState.isVerified()
         val cpuOn = cpuInstalled()
-        val cpuChosen = chip != null && cpuOn && onCpu()
+        val gpuOn = gpu != null && gpuInstalled()
+        val gpuBlocked = gpuState.blockedReason()
+        val cpuChosen = chip != null && cpuOn && choice == WhisperProcessor.CPU
         val engine = when {
-            cpuChosen -> "cpu"
-            npuOn && verified && blocked == null -> "npu"
-            cpuOn -> "cpu"
+            choice == WhisperProcessor.GPU && gpuOn && gpuBlocked == null -> GPU
+            cpuChosen -> CPU
+            npuOn && verified && blocked == null -> NPU
+            cpuOn -> CPU
             else -> null
         }
-        return WhisperStatus(engine, chip, npuOn, verified, blocked, cpuOn, cpuChosen)
+        return WhisperStatus(
+            engine = engine,
+            npuChip = chip,
+            npuInstalled = npuOn,
+            npuVerified = verified,
+            npuBlockedReason = blocked,
+            cpuInstalled = cpuOn,
+            cpuChosen = cpuChosen,
+            processor = choice,
+            gpuInstalled = gpuOn,
+            gpuBlockedReason = gpuBlocked.takeIf { choice == WhisperProcessor.GPU }
+        )
     }
 
-    /** Whisper can transcribe now, on the NPU or the CPU. */
+    /** Whisper can transcribe now, on the GPU, the NPU or the CPU. */
     fun isAvailable(): Boolean = status().engine != null
 
     override suspend fun transcribe(
@@ -96,73 +148,84 @@ class WhisperEngine(
         language: String,
         onProgress: (Float) -> Unit
     ): List<TranscriptEvent.Final> {
-        val status = status()
-        if (status.engine == "npu") {
+        // At most GPU, then NPU, then CPU: each failure takes one off.
+        while (true) {
+            val engine = status().engine ?: throw IllegalStateException("Whisper is not downloaded")
+            val recognizer = recognizer(engine)
+            if (engine == CPU) return recognizer.transcribe(file, language, onProgress).also { lastUsed = recognizer }
             try {
-                return npu.transcribe(file, language, onProgress).also { lastUsed = npu }
+                return recognizer.transcribe(file, language, onProgress).also { lastUsed = recognizer }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                npuFailed(t)
+                failed(engine, t)
                 onProgress(0f)
             }
-        } else if (status.engine == null) {
-            throw IllegalStateException("Whisper is not downloaded")
         }
-        return cpu.transcribe(file, language, onProgress).also { lastUsed = cpu }
     }
 
     /**
      * Whisper kept loaded for a live recording (issue #160), on the
      * recognizer [transcribe] would use. A failure to open or decode on
-     * the NPU is recorded in [npuState] like one in [transcribe], and
-     * the decoder carries on with the CPU model (retrying the segment)
-     * when it is downloaded; otherwise the failure is thrown.
+     * the GPU or the NPU is recorded like one in [transcribe], and the
+     * decoder carries on with the next recognizer (retrying the segment)
+     * when there is one; otherwise the failure is thrown.
      */
-    fun openDecoder(language: String): WhisperDecoder = when (status().engine) {
-        "npu" -> {
-            val first = try {
-                npu.openDecoder(language)
-            } catch (t: Throwable) {
-                null.also { npuFailed(t) }
-            }
-            first?.let { FallbackDecoder(it, language) } ?: cpu.openDecoder(language)
+    fun openDecoder(language: String): WhisperDecoder {
+        val engine = status().engine ?: throw IllegalStateException("Whisper is not downloaded")
+        if (engine == CPU) return cpu.openDecoder(language)
+        val first = try {
+            recognizer(engine).openDecoder(language)
+        } catch (t: Throwable) {
+            null.also { failed(engine, t) }
         }
-        "cpu" -> cpu.openDecoder(language)
-        else -> throw IllegalStateException("Whisper is not downloaded")
+        return first?.let { FallbackDecoder(it, engine, language) } ?: openDecoder(language)
     }
 
-    /** Record an NPU failure; throws when there is no CPU model to fall back to. */
-    private fun npuFailed(t: Throwable) {
+    private fun recognizer(engine: String): WhisperRecognizer = when (engine) {
+        GPU -> requireNotNull(gpu)
+        NPU -> npu
+        else -> cpu
+    }
+
+    /**
+     * Record a failure on [engine] (the GPU or the NPU); throws when no
+     * other recognizer is left to fall back to.
+     */
+    private fun failed(engine: String, t: Throwable) {
         val reason = t.message ?: t.toString()
-        Log.w(TAG, "Whisper failed on the NPU; using the CPU from now on", t)
-        npuState.markFailed(reason)
-        if (!cpuInstalled()) {
+        val label = engine.uppercase()
+        Log.w(TAG, "Whisper failed on the $label; not using it from now on", t)
+        if (engine == GPU) gpuState.markFailed(reason) else npuState.markFailed(reason)
+        if (status().engine == null) {
             throw IllegalStateException(
-                "Whisper failed on the NPU ($reason). Download the CPU model in Settings to use it instead.",
+                "Whisper failed on the $label ($reason). Download the CPU model in Settings to use it instead.",
                 t
             )
         }
     }
 
-    /** The NPU decoder, swapped for the CPU one on its first failure. */
-    private inner class FallbackDecoder(private var current: WhisperDecoder, private val language: String) :
-        WhisperDecoder {
-        private var onNpu = true
+    /** A GPU or NPU decoder, swapped for the next recognizer's on its first failure. */
+    private inner class FallbackDecoder(
+        private var current: WhisperDecoder,
+        private val engine: String,
+        private val language: String
+    ) : WhisperDecoder {
+        private var onFirst = true
 
         override val info: EngineInfo get() = current.info
 
         override fun decode(samples: FloatArray): String {
-            if (!onNpu) return current.decode(samples)
+            if (!onFirst) return current.decode(samples)
             return try {
                 current.decode(samples)
             } catch (t: Throwable) {
-                // Throws when there is no CPU model; [close] still
-                // releases the NPU decoder then.
-                npuFailed(t)
+                // Throws when nothing is left; [close] still releases
+                // this decoder then.
+                failed(engine, t)
                 runCatching { current.close() }
-                onNpu = false
-                current = cpu.openDecoder(language)
+                onFirst = false
+                current = openDecoder(language)
                 current.decode(samples)
             }
         }
@@ -170,5 +233,11 @@ class WhisperEngine(
         override fun close() = current.close()
     }
 
-    override fun describe(): EngineInfo = (lastUsed ?: if (status().engine == "npu") npu else cpu).describe()
+    override fun describe(): EngineInfo = (lastUsed ?: recognizer(status().engine ?: CPU)).describe()
+
+    private companion object {
+        const val GPU = "gpu"
+        const val NPU = "npu"
+        const val CPU = "cpu"
+    }
 }

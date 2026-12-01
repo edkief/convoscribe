@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.convoscribe.TAG
+import com.convoscribe.asr.WhisperProcessor
 import com.convoscribe.asr.WhisperStatus
 import com.convoscribe.asr.server.ServerAsrException
 import com.convoscribe.data.SummaryTemplateStore
@@ -261,8 +262,9 @@ data class SettingsUiState(
     val cleanupInstalled: Boolean = false,
 
     /**
-     * Where on-device Whisper runs, NPU or CPU, and why (issues #158,
-     * #159); `engine == null` while nothing usable is downloaded.
+     * Where on-device Whisper runs, NPU, GPU or CPU, and why (issues
+     * #158, #159, #184); `engine == null` while nothing usable is
+     * downloaded.
      */
     val whisperStatus: WhisperStatus = WhisperStatus(null, null, false, false, null, false),
 
@@ -272,8 +274,8 @@ data class SettingsUiState(
     val whisperLive: Boolean = false,
     /** Live Whisper's longest segment, in seconds (issue #160). */
     val whisperLiveMaxSeconds: Int = SettingsRepository.DEFAULT_WHISPER_LIVE_MAX_SECONDS,
-    /** *Run Whisper on the CPU* on an NPU chip (issue #183). */
-    val whisperOnCpu: Boolean = false,
+    /** The processor chosen for Whisper (issues #183, #184), `null` for the default. */
+    val whisperProcessor: WhisperProcessor? = null,
     /** The semantic search model is downloaded (issue #61). */
     val semanticInstalled: Boolean = false,
     /** Sessions indexed for semantic search, and all sessions (issue #61). */
@@ -399,8 +401,10 @@ class SettingsViewModel(
     private val whisperStatus: () -> WhisperStatus = { cpuOnlyWhisperStatus(modelStore) },
     /** Run the Whisper NPU check in the probe process (issue #159). */
     private val checkWhisperNpu: suspend () -> Unit = {},
-    /** Whisper was deleted: forget what the NPU probe recorded (issue #159). */
-    private val onWhisperDeleted: () -> Unit = {}
+    /** Whisper was deleted: forget what the NPU probe and the GPU recorded (issues #159, #184). */
+    private val onWhisperDeleted: () -> Unit = {},
+    /** The GPU was chosen for Whisper: forget its last failure, so it is tried again (issue #184). */
+    private val onWhisperGpuChosen: () -> Unit = {}
 ) : ViewModel() {
 
     private var signInOfferJob: Job? = null
@@ -758,12 +762,14 @@ class SettingsViewModel(
     }
 
     /**
-     * Persist *Run Whisper on the CPU* (issue #183) immediately; the next
-     * Whisper run uses it. The settings collector recomputes where Whisper
-     * runs.
+     * Persist the processor Whisper runs on (issues #183, #184)
+     * immediately; the next Whisper run uses it. Choosing the GPU forgets
+     * its last failure, so it is tried again. The settings collector
+     * recomputes where Whisper runs.
      */
-    fun setWhisperOnCpu(enabled: Boolean) {
-        repo.update { it.copy(whisperOnCpu = enabled) }
+    fun setWhisperProcessor(processor: WhisperProcessor) {
+        if (processor == WhisperProcessor.GPU) onWhisperGpuChosen()
+        repo.update { it.copy(whisperProcessor = processor) }
     }
 
     /** Persist live Whisper (experimental, issue #160) immediately; used from the next recording. */
@@ -777,8 +783,8 @@ class SettingsViewModel(
     }
 
     /**
-     * Remove every Whisper model, CPU and NPU, and the VAD (issues #158,
-     * #159); sessions keep their transcripts.
+     * Remove every Whisper model, CPU, NPU and GPU, and the VAD (issues
+     * #158, #159, #184); sessions keep their transcripts.
      */
     fun deleteWhisperModel() {
         viewModelScope.launch {
@@ -1197,7 +1203,7 @@ class SettingsViewModel(
             whisperAuto = current.whisperAuto,
             whisperLive = current.whisperLive,
             whisperLiveMaxSeconds = current.whisperLiveMaxSeconds,
-            whisperOnCpu = current.whisperOnCpu,
+            whisperProcessor = current.whisperProcessor,
             semanticInstalled = modelStore.isInstalled(ModelCatalog.TEXT_EMBEDDING_GEMMA),
             cleanAudioDefault = current.cleanAudioDefault,
             autoMarkNotes = current.autoMarkNotes,

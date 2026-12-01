@@ -37,6 +37,7 @@ import com.convoscribe.diarization.DiarizerFactory
 import com.convoscribe.diarization.EnrollSpeakerUseCase
 import com.convoscribe.diarization.PendingDiarizationRunner
 import com.convoscribe.diarization.SpeakerEmbedderFactory
+import com.convoscribe.engine.litert.LiteRtWhisperRecognizer
 import com.convoscribe.engine.qnn.QnnWhisperRecognizer
 import com.convoscribe.engine.sherpa.SherpaAudioCleanerFactory
 import com.convoscribe.engine.sherpa.SherpaDiarizerFactory
@@ -49,6 +50,7 @@ import com.convoscribe.enginecheck.NpuProbeClient
 import com.convoscribe.enginecheck.WhisperNpuAutoCheck
 import com.convoscribe.enginecheck.WhisperNpuProbe
 import com.convoscribe.enginecheck.currentSocModel
+import com.convoscribe.enginecheck.whisperGpuState
 import com.convoscribe.enginecheck.whisperSampleFile
 import com.convoscribe.enginecheck.whisperState
 import com.convoscribe.export.ExportFolder
@@ -335,13 +337,18 @@ class AppContainer(val context: Context) {
         nativeLibraryDir = context.applicationInfo.nativeLibraryDir ?: ""
     )
 
+    /** Whisper on the GPU through LiteRT (issue #184, experimental): one build for every chip. */
+    val whisperGpuRecognizer: LiteRtWhisperRecognizer =
+        LiteRtWhisperRecognizer(modelStore, gpuCacheDir = File(context.codeCacheDir, "whisper-gpu"))
+
     /**
      * On-device Whisper (issues #158, #159): the NPU once the probe has
      * run it cleanly on this chip, otherwise the CPU, with a failure on
      * the NPU recorded in [npuAvailability] and retried on the CPU. Word
      * times are borrowed from the streaming engine. Used after Stop, for
-     * imports and for *Re-transcribe*. *Run Whisper on the CPU* (issue
-     * #183) keeps it on the CPU model.
+     * imports and for *Re-transcribe*. The processor chosen in Settings
+     * (issues #183, #184) can keep it on the CPU model or move it to the
+     * GPU, whose failures are recorded and retried the same way.
      */
     val whisperRecognizer: WhisperEngine = WhisperEngine(
         npu = whisperNpuRecognizer,
@@ -350,7 +357,10 @@ class AppContainer(val context: Context) {
         npuInstalled = whisperNpuRecognizer::isInstalled,
         cpuInstalled = whisperCpuRecognizer::isAvailable,
         npuState = npuAvailability.whisperState(),
-        onCpu = { settingsRepository.settings.value.whisperOnCpu }
+        processor = { settingsRepository.settings.value.whisperProcessor },
+        gpu = whisperGpuRecognizer,
+        gpuInstalled = whisperGpuRecognizer::isInstalled,
+        gpuState = npuAvailability.whisperGpuState()
     )
 
     /**

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.convoscribe.R
+import com.convoscribe.asr.WhisperProcessor
 import com.convoscribe.asr.WhisperStatus
 import com.convoscribe.enginecheck.LiveCleanupVerdict
 import com.convoscribe.models.ModelCatalog
@@ -268,10 +269,11 @@ internal fun NoiseCleanupSection(
  * cannot be used, to download the CPU model ([onDownloadCpu]). Elsewhere
  * the download is the CPU model, as before.
  *
- * On such a chip the CPU model can also be downloaded directly, and
- * *Run Whisper on the CPU* ([onCpu], issue #183) uses it even where the
- * NPU works, e.g. to compare their speed in Engine check. Which buttons
- * show is [whisperActions].
+ * On such a chip the CPU model can also be downloaded directly. *Run
+ * Whisper on* ([processor], issues #183, #184) picks the NPU (on such a
+ * chip), the GPU (experimental, one LiteRT build for every chip,
+ * downloaded with [onDownloadGpu]) or the CPU, e.g. to compare their
+ * speed in Engine check. Which buttons show is [whisperActions].
  */
 @Composable
 internal fun WhisperSection(
@@ -288,8 +290,9 @@ internal fun WhisperSection(
     liveMaxSeconds: Int = SettingsRepository.DEFAULT_WHISPER_LIVE_MAX_SECONDS,
     onLiveChange: (Boolean) -> Unit = {},
     onLiveMaxSecondsChange: (Int) -> Unit = {},
-    onCpu: Boolean = false,
-    onOnCpuChange: (Boolean) -> Unit = {}
+    processor: WhisperProcessor? = null,
+    onProcessorChange: (WhisperProcessor) -> Unit = {},
+    onDownloadGpu: () -> Unit = {}
 ) {
     val actions = whisperActions(status, checking)
     SectionCard(
@@ -307,8 +310,14 @@ internal fun WhisperSection(
             }
             !status.anyInstalled -> {
                 SupportingText(text = whisperWhereText(status))
-                OutlinedButton(onClick = onDownload) {
-                    Text(text = whisperDownloadLabel(status.npuSupported))
+                if (actions.downloadGpu) {
+                    OutlinedButton(onClick = onDownloadGpu) {
+                        Text(text = whisperGpuDownloadLabel())
+                    }
+                } else {
+                    OutlinedButton(onClick = onDownload) {
+                        Text(text = whisperDownloadLabel(status.npuSupported))
+                    }
                 }
                 if (actions.downloadCpu) {
                     TextButton(onClick = onDownloadCpu) {
@@ -327,6 +336,11 @@ internal fun WhisperSection(
                     }
                 } else {
                     SupportingText(text = whisperWhereText(status))
+                }
+                if (actions.downloadGpu) {
+                    OutlinedButton(onClick = onDownloadGpu) {
+                        Text(text = whisperGpuDownloadLabel())
+                    }
                 }
                 if (actions.downloadNpu) {
                     OutlinedButton(onClick = onDownload) {
@@ -361,15 +375,13 @@ internal fun WhisperSection(
             enabled = status.anyInstalled,
             onCheckedChange = onAutoChange
         )
-        if (actions.cpuSwitch) {
-            SwitchRow(
-                label = stringResource(R.string.settings_whisper_on_cpu_label),
-                help = stringResource(R.string.settings_whisper_on_cpu_help),
-                checked = onCpu && status.cpuInstalled,
-                enabled = status.cpuInstalled,
-                onCheckedChange = onOnCpuChange
-            )
-        }
+        FieldLabel(text = stringResource(R.string.settings_whisper_processor_label))
+        ChoiceGroup(
+            options = whisperProcessorOptions(status).map { it to whisperProcessorLabel(it) },
+            selected = processor ?: defaultWhisperProcessor(status),
+            onSelect = onProcessorChange
+        )
+        SupportingText(text = stringResource(R.string.settings_whisper_processor_help))
         SwitchRow(
             label = stringResource(R.string.settings_whisper_live_label),
             help = stringResource(R.string.settings_whisper_live_help),
@@ -417,14 +429,15 @@ private fun WhisperLiveMaxSlider(seconds: Int, onChange: (Int) -> Unit) {
  *   NPU that cannot be used yet (failed or unchecked).
  * @property checkNpu the NPU can be checked again: downloaded but not
  *   verified, or failed since.
- * @property cpuSwitch *Run Whisper on the CPU* shows (an NPU chip).
+ * @property downloadGpu the GPU build (issue #184) can be downloaded:
+ *   the GPU is chosen and its build is not downloaded yet.
  */
 internal data class WhisperActions(
     val downloadNpu: Boolean,
     val downloadCpu: Boolean,
     val cpuAsFallback: Boolean,
     val checkNpu: Boolean,
-    val cpuSwitch: Boolean
+    val downloadGpu: Boolean
 )
 
 internal fun whisperActions(status: WhisperStatus, checking: Boolean): WhisperActions {
@@ -432,16 +445,54 @@ internal fun whisperActions(status: WhisperStatus, checking: Boolean): WhisperAc
     val installed = status.anyInstalled
     return WhisperActions(
         downloadNpu = installed && status.npuSupported && !status.npuInstalled,
-        downloadCpu = status.npuSupported && !status.cpuInstalled && !checking,
+        // Elsewhere the first download is the CPU model; once the GPU build
+        // is there, the CPU model is its fallback.
+        downloadCpu = (status.npuSupported || installed) && !status.cpuInstalled && !checking,
         cpuAsFallback = status.npuInstalled && !npuUsable,
         checkNpu = status.npuInstalled && !npuUsable && !checking,
-        cpuSwitch = status.npuSupported
+        downloadGpu = status.gpuChosen && !status.gpuInstalled
     )
 }
 
-/** Where Whisper runs, or would run, and why (issue #159); also on Engine check. */
+/** The processors *Run Whisper on* offers (issue #184): the NPU only on a chip with a build. */
+internal fun whisperProcessorOptions(status: WhisperStatus): List<WhisperProcessor> =
+    if (status.npuSupported) WhisperProcessor.entries else listOf(WhisperProcessor.GPU, WhisperProcessor.CPU)
+
+/** What the default (nothing chosen) amounts to: the NPU on a chip with a build, else the CPU. */
+internal fun defaultWhisperProcessor(status: WhisperStatus): WhisperProcessor =
+    if (status.npuSupported) WhisperProcessor.NPU else WhisperProcessor.CPU
+
+@Composable
+private fun whisperProcessorLabel(processor: WhisperProcessor): String = stringResource(
+    when (processor) {
+        WhisperProcessor.NPU -> R.string.settings_whisper_processor_npu
+        WhisperProcessor.GPU -> R.string.settings_whisper_processor_gpu
+        WhisperProcessor.CPU -> R.string.settings_whisper_processor_cpu
+    }
+)
+
+@Composable
+private fun whisperGpuDownloadLabel(): String = stringResource(
+    R.string.settings_whisper_download_gpu,
+    ModelCatalog.whisperGpuBundles.sumOf { it.downloadBytes }.toFloat() / 1_000_000_000f
+)
+
+/**
+ * Where Whisper runs, or would run, and why (issues #159, #184); also on
+ * Engine check. With the GPU chosen but not in use, why not comes first.
+ */
 @Composable
 internal fun whisperWhereText(status: WhisperStatus): String {
+    if (status.engine == "gpu") return stringResource(R.string.settings_whisper_runs_gpu)
+    val base = whisperWhereTextWithoutGpu(status)
+    if (!status.gpuChosen) return base
+    val gpu = status.gpuBlockedReason?.let { stringResource(R.string.settings_whisper_gpu_failed, it) }
+        ?: stringResource(R.string.settings_whisper_gpu_not_downloaded)
+    return if (status.anyInstalled) "$gpu $base" else gpu
+}
+
+@Composable
+private fun whisperWhereTextWithoutGpu(status: WhisperStatus): String {
     val chip = status.npuChip
     return when {
         status.cpuChosen && chip != null -> stringResource(R.string.settings_whisper_runs_cpu_chosen, chip)

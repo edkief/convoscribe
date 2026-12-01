@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavHostController
 import com.convoscribe.ConvoApp
 import com.convoscribe.R
+import com.convoscribe.asr.WhisperProcessor
 import com.convoscribe.backup.BackupKind
 import com.convoscribe.backup.BackupState
 import com.convoscribe.enginecheck.LiveCleanupVerdict
@@ -114,7 +115,8 @@ fun SettingsScreen(navController: NavHostController, initialPage: String? = null
                     deviceName = deviceName(),
                     whisperStatus = container.whisperRecognizer::status,
                     checkWhisperNpu = { container.whisperNpuAutoCheck.check() },
-                    onWhisperDeleted = container.npuAvailability::clearWhisper
+                    onWhisperDeleted = container.npuAvailability::clearWhisper,
+                    onWhisperGpuChosen = container.npuAvailability::clearWhisperGpu
                 )
             }
         }
@@ -333,7 +335,13 @@ fun SettingsScreen(navController: NavHostController, initialPage: String? = null
             onWhisperAutoChange = vm::setWhisperAuto,
             onWhisperLiveChange = vm::setWhisperLive,
             onWhisperLiveMaxSecondsChange = vm::setWhisperLiveMaxSeconds,
-            onWhisperOnCpuChange = vm::setWhisperOnCpu,
+            onWhisperProcessorChange = vm::setWhisperProcessor,
+            onDownloadWhisperGpu = {
+                ContextCompat.startForegroundService(
+                    context,
+                    ModelDownloadService.startIntent(context, ModelCatalog.whisperGpuBundles)
+                )
+            },
             onDownloadSemantic = {
                 ContextCompat.startForegroundService(
                     context,
@@ -444,7 +452,8 @@ internal class SettingsActions(
     val onWhisperAutoChange: (Boolean) -> Unit = {},
     val onWhisperLiveChange: (Boolean) -> Unit = {},
     val onWhisperLiveMaxSecondsChange: (Int) -> Unit = {},
-    val onWhisperOnCpuChange: (Boolean) -> Unit = {},
+    val onWhisperProcessorChange: (WhisperProcessor) -> Unit = {},
+    val onDownloadWhisperGpu: () -> Unit = {},
     val onDownloadSemantic: () -> Unit = {},
     val onDeleteSemantic: () -> Unit = {},
     val onSemanticIndexModeChange: (String) -> Unit = {},
@@ -703,8 +712,9 @@ private fun SettingsPageContent(
                 liveMaxSeconds = state.whisperLiveMaxSeconds,
                 onLiveChange = actions.onWhisperLiveChange,
                 onLiveMaxSecondsChange = actions.onWhisperLiveMaxSecondsChange,
-                onCpu = state.whisperOnCpu,
-                onOnCpuChange = actions.onWhisperOnCpuChange
+                processor = state.whisperProcessor,
+                onProcessorChange = actions.onWhisperProcessorChange,
+                onDownloadGpu = actions.onDownloadWhisperGpu
             )
             TranscriptionServerSection(state = state, actions = actions)
             RecordingAdvanced(
