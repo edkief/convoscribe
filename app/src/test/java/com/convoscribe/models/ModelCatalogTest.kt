@@ -319,4 +319,21 @@ class ModelCatalogTest {
         assertFalse(ModelCatalog.isWhisperOnly(null))
         assertFalse(ModelCatalog.isWhisperOnly(""))
     }
+
+    @Test
+    fun whisperGpu_isOneBuildForEveryChip_downloadedFileByFile() {
+        // Issue #184: the LiteRT build, about 1.7 GB, no archive to unpack.
+        val bundle = ModelCatalog.WHISPER_GPU
+        assertEquals(listOf("encoder.tflite", "decoder.tflite", "metadata.json"), bundle.files.map { it.fileName })
+        assertEquals(null, bundle.archive)
+        assertTrue(bundle.totalBytes in 1_600_000_000L..1_800_000_000L)
+        assertTrue(bundle.files.all { it.url.startsWith("https://huggingface.co/") })
+        assertEquals(
+            listOf(bundle, ModelCatalog.WHISPER_TOKENS, ModelCatalog.VAD_SILERO),
+            ModelCatalog.whisperGpuBundles
+        )
+        assertTrue(bundle in ModelCatalog.all)
+        assertTrue(bundle in ModelCatalog.allWhisperBundles)
+        assertTrue(ModelCatalog.isWhisperOnly(bundle.id))
+    }
 }

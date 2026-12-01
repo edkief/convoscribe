@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from whisper_static import MAX_TOKENS
+from layout import MAX_TOKENS
 
 MASK_NEG = -100.0
 EOT = 50257

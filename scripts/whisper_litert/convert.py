@@ -18,8 +18,7 @@ from litert_torch.generative.quantize import quant_recipes
 from transformers import WhisperForConditionalGeneration
 
 import whisper_static as ws
-
-MODEL_ID = "openai/whisper-large-v3-turbo"
+from layout import FORMAT, MODEL_ID
 
 
 def convert(part, out_dir, fp16):
@@ -45,7 +44,7 @@ def convert(part, out_dir, fp16):
 def write_metadata(out_dir, layers, fp16):
     meta = {
         "model": MODEL_ID,
-        "format": "convoscribe-whisper-litert-1",
+        "format": FORMAT,
         "weights": "fp16" if fp16 else "fp32",
         "layers": layers,
         "heads": ws.HEADS,

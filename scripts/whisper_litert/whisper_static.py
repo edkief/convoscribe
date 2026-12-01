@@ -22,12 +22,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-HEADS = 20
-HEAD_DIM = 64
-MAX_TOKENS = 200
-FRAMES = 3000
-MEL_BINS = 128
-ENCODED = 1500
+from layout import ENCODED, FRAMES, HEAD_DIM, HEADS, MAX_TOKENS, MEL_BINS
 
 
 def gelu(x):

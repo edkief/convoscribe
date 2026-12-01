@@ -20,8 +20,7 @@ from ai_edge_litert.interpreter import Interpreter
 from transformers import WhisperProcessor
 
 import greedy
-import whisper_static as ws
-from convert import MODEL_ID
+from layout import MODEL_ID
 
 
 def load_clip(path):
@@ -46,13 +45,15 @@ def main():
     encoder = Interpreter(model_path=os.path.join(a.model_dir, "encoder.tflite"), num_threads=os.cpu_count())
     decoder = Interpreter(model_path=os.path.join(a.model_dir, "decoder.tflite"), num_threads=os.cpu_count())
     enc, dec = encoder.get_signature_runner(), decoder.get_signature_runner()
-    layers = sum(1 for n in dec.get_input_details() if n.startswith("k_cache_self_"))
 
     start = time.time()
     cross = enc(input_features=feats)
     enc_s = time.time() - start
-    caches = {k: v for k, v in ws.decoder_sample(layers).items() if "self" in k}
-    caches = {k: v.numpy() for k, v in caches.items()}
+    caches = {
+        name: np.zeros(detail["shape"], dtype=np.float32)
+        for name, detail in dec.get_input_details().items()
+        if name.startswith(("k_cache_self_", "v_cache_self_"))
+    }
 
     def step(token, position, mask):
         nonlocal caches
