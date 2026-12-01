@@ -434,6 +434,13 @@ class EngineCheckViewModel(
                     append("processMs: ").append(whisper.processMs).append('\n')
                     append("audioMs: ").append(whisper.audioMs).append('\n')
                     append("RTF: ").append("%.2f".format(whisper.realTimeFactor)).append('\n')
+                    whisper.stages?.let { stages ->
+                        append("encoderMs: ").append(stages.encoderMs)
+                            .append(" (").append(stages.windows).append(" windows)\n")
+                        append("decoderMs: ").append(stages.decoderMs)
+                            .append(" (").append(stages.steps).append(" steps, ")
+                            .append("%.1f".format(stages.decoderMsPerStep)).append(" ms/step)\n")
+                    }
                 }
             }
         }

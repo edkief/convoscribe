@@ -60,6 +60,10 @@
     <string name="enginecheck_whisper_running">Running Whisper…</string>
     <string name="enginecheck_whisper_load">Model loading</string>
     <string name="enginecheck_whisper_time">Transcription</string>
+    <string name="enginecheck_whisper_encoder">Encoder</string>
+    <string name="enginecheck_whisper_encoder_value">%1$d ms per window (%2$d)</string>
+    <string name="enginecheck_whisper_decoder">Decoder</string>
+    <string name="enginecheck_whisper_decoder_value">%1$.1f ms per token (%2$d)</string>
     <string name="enginecheck_whisper_rtf">Real-time factor</string>
     <string name="enginecheck_whisper_check">Check Whisper</string>
     <string name="notification_whisper_title">Transcribing with Whisper</string>

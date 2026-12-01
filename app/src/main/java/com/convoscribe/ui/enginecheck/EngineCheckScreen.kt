@@ -443,7 +443,9 @@ private fun SemanticCard(state: EngineCheckUiState, onRun: () -> Unit, modifier:
 /**
  * On-device Whisper (issue #158): where it runs, NPU or CPU, and why
  * (issue #159), then the time to load the model, the time to transcribe
- * the sample clip, its real-time factor and the text it heard.
+ * the sample clip, its real-time factor, the encoder's time per window
+ * and the decoder's per token where the engine times them (issue #184),
+ * and the text it heard.
  */
 @Composable
 private fun WhisperCard(state: EngineCheckUiState, onRun: () -> Unit, modifier: Modifier = Modifier) {
@@ -469,6 +471,16 @@ private fun WhisperCard(state: EngineCheckUiState, onRun: () -> Unit, modifier: 
                     stringResource(R.string.enginecheck_whisper_rtf),
                     "%.2f".format(whisper.realTimeFactor)
                 )
+                whisper.stages?.let { stages ->
+                    InfoRow(
+                        stringResource(R.string.enginecheck_whisper_encoder),
+                        stringResource(R.string.enginecheck_whisper_encoder_value, stages.encoderMsPerWindow, stages.windows)
+                    )
+                    InfoRow(
+                        stringResource(R.string.enginecheck_whisper_decoder),
+                        stringResource(R.string.enginecheck_whisper_decoder_value, stages.decoderMsPerStep, stages.steps)
+                    )
+                }
                 SupportingText(text = whisper.text.ifBlank { "—" })
             }
         }

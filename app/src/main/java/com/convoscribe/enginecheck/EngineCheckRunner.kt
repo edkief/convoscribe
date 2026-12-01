@@ -2,6 +2,7 @@ package com.convoscribe.enginecheck
 
 import com.convoscribe.asr.TranscriberFactory
 import com.convoscribe.asr.TranscriptEvent
+import com.convoscribe.asr.WhisperStageTimes
 
 /**
  * One engine-check measurement: the recognizer was built (or
@@ -28,6 +29,8 @@ import com.convoscribe.asr.TranscriptEvent
  *   exit reason, DSP device-node access, native log lines) the NPU
  *   probe attaches when its process died; `null` otherwise. Only
  *   the copied / shared report prints it.
+ * @property stages a Whisper check's encoder and decoder time, where
+ *   the engine exposes them (issue #184); `null` otherwise.
  */
 data class EngineCheckResult(
     val engine: String,
@@ -37,7 +40,8 @@ data class EngineCheckResult(
     val processMs: Long,
     val text: String,
     val error: String? = null,
-    val diagnostics: String? = null
+    val diagnostics: String? = null,
+    val stages: WhisperStageTimes? = null
 ) {
     /**
      * Real-time factor: `processMs / audioMs`. `0.0` when no audio

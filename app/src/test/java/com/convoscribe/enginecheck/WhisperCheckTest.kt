@@ -4,6 +4,7 @@ import com.convoscribe.asr.EngineInfo
 import com.convoscribe.asr.TranscriptEvent
 import com.convoscribe.asr.WhisperDecoder
 import com.convoscribe.asr.WhisperRecognizer
+import com.convoscribe.asr.WhisperStageTimes
 import com.convoscribe.audio.WavWriter
 import java.io.File
 import kotlinx.coroutines.test.runTest
@@ -18,14 +19,15 @@ class WhisperCheckTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun clip(ms: Int): File = tmp.newFile("0.wav").also { file ->
+    private fun clip(ms: Int, name: String = "0.wav"): File = tmp.newFile(name).also { file ->
         WavWriter(file).use { it.write(ShortArray(ms * 16)) }
     }
 
     private class Fake(
         private val failure: Throwable? = null,
         private val openFailure: Throwable? = null,
-        private val onOpen: () -> Unit = {}
+        private val onOpen: () -> Unit = {},
+        private val stages: WhisperStageTimes? = null
     ) : WhisperRecognizer {
         var closed = 0
 
@@ -34,6 +36,7 @@ class WhisperCheckTest {
             onOpen()
             return object : WhisperDecoder {
                 override val info = describe()
+                override val stageTimes = stages
                 override fun decode(samples: FloatArray) = ""
                 override fun close() {
                     closed++
@@ -66,6 +69,17 @@ class WhisperCheckTest {
         assertEquals(1_000L, result.processMs)
         assertEquals(0.5, result.realTimeFactor, 1e-9)
         assertEquals("Hello world.", result.text)
+    }
+
+    @Test
+    fun stageTimes_areCarriedIntoTheResult() = runTest {
+        // Issue #184: the encoder's time and the decoder's per token tell
+        // a slow encoder from a slow decoder without a profiler.
+        val stages = WhisperStageTimes(windows = 1, encoderMs = 900, steps = 30, decoderMs = 510)
+        var now = 0L
+        val result = measureWhisper(Fake(stages = stages), clip(2_000)) { now.also { now += 1_000 } }
+        assertEquals(stages, result.stages)
+        assertNull(measureWhisper(Fake(), clip(1_000, "1.wav")) { 0L }.stages)
     }
 
     @Test

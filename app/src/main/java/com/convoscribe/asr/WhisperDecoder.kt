@@ -18,6 +18,12 @@ interface WhisperDecoder : Closeable {
     val info: EngineInfo
 
     /**
+     * Encoder and decoder time since this decoder was opened, for the
+     * engine check; `null` where the engine does not expose its stages.
+     */
+    val stageTimes: WhisperStageTimes? get() = null
+
+    /**
      * The normalised text of [samples], mono 16 kHz PCM of at most
      * [SpeechChunker.MAX_SAMPLES]; blank when Whisper heard nothing.
      */
