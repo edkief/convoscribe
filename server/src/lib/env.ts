@@ -95,6 +95,8 @@ const schema = z
     // checks: fields merged into those requests, since every model has its own switch,
     // e.g. {"chat_template_kwargs":{"enable_thinking":false}}. Unset leaves them as sent.
     LLM_LOW_REASONING: z.preprocess(blankToUndefined, jsonObject.optional()),
+    // How many language-model jobs (#179) one user may have running at once.
+    LLM_JOBS_PER_OWNER: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).default(2)),
     ASR_UPSTREAM_URL: z.preprocess(blankToUndefined, httpUrl.optional()),
     ASR_UPSTREAM_KEY: z.preprocess(blankToUndefined, z.string().optional()),
     ASR_MODEL: z.preprocess(blankToUndefined, z.string().optional()),
