@@ -3471,6 +3471,11 @@ three. About 3 GB free.
   brings it back.
 - If LiteRT does not support the phone's GPU, step 3 shows an error
   *LiteRT does not support this phone's GPU* and recordings use the CPU.
+- After updating from a build on LiteRT 1.4.2 (before #186), step 3's
+  first load compiles the encoder afresh (the cache key changed), and
+  step 4's is quick again. The transcript matches the old build's, and
+  `encoderMs` and the decoder's ms/step are no worse than the old
+  build's reports on #184; **post both on #186**.
 
 ## Troubleshooting
 

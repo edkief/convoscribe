@@ -1195,13 +1195,15 @@ loaded for each recording and released afterwards.
   *GPU*, then *Download Whisper for the GPU* (about 1.62 GB). The app
   runs Whisper Large-v3-Turbo converted for LiteRT (fp16 weights, fixed
   shapes, the same encoder/decoder interface as Qualcomm's NPU build, so
-  the same greedy decoder drives both) through LiteRT 1.4.2: the encoder
-  on the GPU delegate, the decoder on the CPU (XNNPack, with the Settings
-  thread count). The decoder runs once per token, and LiteRT 1.x copies
-  its 70 MB of attention caches to the GPU on every call, which costs more
-  than the GPU saves (25 ms against 17 ms a token on a Snapdragon 8
-  Elite). The first load compiles the encoder for the phone's GPU and
-  caches it. If
+  the same greedy decoder drives both) through LiteRT 2.4.1's
+  `CompiledModel` (since #186; LiteRT 1.4.2's `Interpreter` before): the
+  encoder on the GPU (fp16, with CPU fallback disabled), the decoder on
+  the CPU (XNNPack, with the Settings thread count). The decoder runs once
+  per token; on LiteRT 1.4.2, copying its 70 MB of attention caches to the
+  GPU on every call cost more than the GPU saved (25 ms against 17 ms a
+  token on a Snapdragon 8 Elite). LiteRT 2.x can keep buffers on the GPU
+  between calls, so a GPU decoder may pay off now; it has not been timed.
+  The first load compiles the encoder for the phone's GPU and caches it. If
   LiteRT does not support the GPU, or loading or decoding fails, the
   failure is recorded and Whisper falls back to the NPU (when verified)
   or the CPU for that call and the next ones; choosing *GPU* again
@@ -1239,10 +1241,11 @@ and `SHA256SUMS` to `dist/whisper-litert/`, printing the sizes
 (one download per file, no archive) to
 https://huggingface.co/edkief/whisper-large-v3-turbo-litert, and
 `WHISPER_GPU_BASE` is pinned to the upload's revision.
-The app has been on Kotlin 2.4 since #190, so it can read LiteRT 2.x's
-Kotlin API (`CompiledModel`). The GPU path still uses LiteRT 1.4.2's
-`Interpreter`; moving it to 2.x (which reuses the `litert` artifact
-coordinate) belongs with the Tensor NPU work in #186.
+The GPU path moved to LiteRT 2.x's Kotlin API (`CompiledModel`) in #186,
+which the Kotlin 2.4 upgrade (#190) made possible and the Tensor NPU work
+needs; the Tensor NPU itself is still blocked (see *Why no Google Tensor
+NPU* above). LiteRT 2.x has no `GpuDelegate`: `litert-gpu` is only the
+native GPU accelerator, loaded by `litert`.
 
 ### Live Whisper (experimental)
 
@@ -1459,7 +1462,7 @@ same list with each model name + licence + source URL.
   model converted for LiteRT by `scripts/convert-whisper-litert.sh`,
   https://huggingface.co/edkief/whisper-large-v3-turbo-litert.
 - **sherpa-onnx** — Apache-2.0, https://github.com/k2-fsa/sherpa-onnx.
-- **LiteRT 1.4.2 and its GPU delegate** — Apache-2.0,
+- **LiteRT 2.4.1 and its GPU accelerator** — Apache-2.0,
   https://github.com/google-ai-edge/LiteRT.
 - **Qualcomm AI Runtime (QAIRT) 2.51 QNN libraries**
   (`libQnnHtp.so`, `libQnnHtpPrepare.so`, `libQnnSystem.so`,
