@@ -267,6 +267,11 @@ internal fun NoiseCleanupSection(
  * ([onCheckNpu], [checking] while the probe runs) and, when the NPU
  * cannot be used, to download the CPU model ([onDownloadCpu]). Elsewhere
  * the download is the CPU model, as before.
+ *
+ * On such a chip the CPU model can also be downloaded directly, and
+ * *Run Whisper on the CPU* ([onCpu], issue #183) uses it even where the
+ * NPU works, e.g. to compare their speed in Engine check. Which buttons
+ * show is [whisperActions].
  */
 @Composable
 internal fun WhisperSection(
@@ -282,8 +287,11 @@ internal fun WhisperSection(
     live: Boolean = false,
     liveMaxSeconds: Int = SettingsRepository.DEFAULT_WHISPER_LIVE_MAX_SECONDS,
     onLiveChange: (Boolean) -> Unit = {},
-    onLiveMaxSecondsChange: (Int) -> Unit = {}
+    onLiveMaxSecondsChange: (Int) -> Unit = {},
+    onCpu: Boolean = false,
+    onOnCpuChange: (Boolean) -> Unit = {}
 ) {
+    val actions = whisperActions(status, checking)
     SectionCard(
         modifier = Modifier.widthIn(max = AppTheme.sizes.contentMaxWidth),
         title = stringResource(R.string.settings_section_whisper)
@@ -302,6 +310,11 @@ internal fun WhisperSection(
                 OutlinedButton(onClick = onDownload) {
                     Text(text = whisperDownloadLabel(status.npuSupported))
                 }
+                if (actions.downloadCpu) {
+                    TextButton(onClick = onDownloadCpu) {
+                        Text(text = whisperDownloadLabel(npu = false, direct = true))
+                    }
+                }
             }
             else -> {
                 if (checking) {
@@ -315,19 +328,25 @@ internal fun WhisperSection(
                 } else {
                     SupportingText(text = whisperWhereText(status))
                 }
-                if (status.npuSupported && !status.npuInstalled) {
+                if (actions.downloadNpu) {
                     OutlinedButton(onClick = onDownload) {
                         Text(text = whisperDownloadLabel(npu = true))
                     }
                 }
-                if (status.npuInstalled && status.engine != "npu" && !checking) {
+                if (actions.checkNpu) {
                     TextButton(onClick = onCheckNpu) {
                         Text(text = stringResource(R.string.settings_whisper_check_npu))
                     }
                 }
-                if (status.npuInstalled && !status.cpuInstalled && status.engine != "npu" && !checking) {
+                if (actions.downloadCpu) {
                     OutlinedButton(onClick = onDownloadCpu) {
-                        Text(text = whisperDownloadLabel(npu = false, fallback = true))
+                        Text(
+                            text = whisperDownloadLabel(
+                                npu = false,
+                                fallback = actions.cpuAsFallback,
+                                direct = !actions.cpuAsFallback
+                            )
+                        )
                     }
                 }
                 TextButton(onClick = onDelete) {
@@ -342,6 +361,15 @@ internal fun WhisperSection(
             enabled = status.anyInstalled,
             onCheckedChange = onAutoChange
         )
+        if (actions.cpuSwitch) {
+            SwitchRow(
+                label = stringResource(R.string.settings_whisper_on_cpu_label),
+                help = stringResource(R.string.settings_whisper_on_cpu_help),
+                checked = onCpu && status.cpuInstalled,
+                enabled = status.cpuInstalled,
+                onCheckedChange = onOnCpuChange
+            )
+        }
         SwitchRow(
             label = stringResource(R.string.settings_whisper_live_label),
             help = stringResource(R.string.settings_whisper_live_help),
@@ -377,11 +405,46 @@ private fun WhisperLiveMaxSlider(seconds: Int, onChange: (Int) -> Unit) {
     SupportingText(text = stringResource(R.string.settings_whisper_live_max_help))
 }
 
+/**
+ * Which of the Whisper section's actions show (issues #159, #183), apart
+ * from the first download and Delete.
+ *
+ * @property downloadNpu the NPU build can be downloaded (an NPU chip
+ *   with the CPU model only).
+ * @property downloadCpu the CPU model can be downloaded: on an NPU chip,
+ *   whatever the NPU's state, until it is.
+ * @property cpuAsFallback that download is labelled as the way round an
+ *   NPU that cannot be used yet (failed or unchecked).
+ * @property checkNpu the NPU can be checked again: downloaded but not
+ *   verified, or failed since.
+ * @property cpuSwitch *Run Whisper on the CPU* shows (an NPU chip).
+ */
+internal data class WhisperActions(
+    val downloadNpu: Boolean,
+    val downloadCpu: Boolean,
+    val cpuAsFallback: Boolean,
+    val checkNpu: Boolean,
+    val cpuSwitch: Boolean
+)
+
+internal fun whisperActions(status: WhisperStatus, checking: Boolean): WhisperActions {
+    val npuUsable = status.npuInstalled && status.npuVerified && status.npuBlockedReason == null
+    val installed = status.anyInstalled
+    return WhisperActions(
+        downloadNpu = installed && status.npuSupported && !status.npuInstalled,
+        downloadCpu = status.npuSupported && !status.cpuInstalled && !checking,
+        cpuAsFallback = status.npuInstalled && !npuUsable,
+        checkNpu = status.npuInstalled && !npuUsable && !checking,
+        cpuSwitch = status.npuSupported
+    )
+}
+
 /** Where Whisper runs, or would run, and why (issue #159); also on Engine check. */
 @Composable
 internal fun whisperWhereText(status: WhisperStatus): String {
     val chip = status.npuChip
     return when {
+        status.cpuChosen && chip != null -> stringResource(R.string.settings_whisper_runs_cpu_chosen, chip)
         status.engine == "npu" && chip != null -> stringResource(R.string.settings_whisper_runs_npu, chip)
         chip == null && status.cpuInstalled -> stringResource(R.string.settings_whisper_runs_cpu_no_build)
         chip == null -> stringResource(R.string.settings_whisper_cpu_no_build)
@@ -397,7 +460,7 @@ internal fun whisperWhereText(status: WhisperStatus): String {
 }
 
 @Composable
-private fun whisperDownloadLabel(npu: Boolean, fallback: Boolean = false): String {
+private fun whisperDownloadLabel(npu: Boolean, fallback: Boolean = false, direct: Boolean = false): String {
     val bundles = if (npu) {
         // Every chip's build is about the same size; show the largest.
         listOf(ModelCatalog.whisperNpuAssets.maxOf { it.bundle.downloadBytes }) +
@@ -410,6 +473,7 @@ private fun whisperDownloadLabel(npu: Boolean, fallback: Boolean = false): Strin
         when {
             npu -> R.string.settings_whisper_download_npu
             fallback -> R.string.settings_whisper_download_cpu_fallback
+            direct -> R.string.settings_whisper_download_cpu
             else -> R.string.settings_whisper_download
         },
         gb

@@ -421,6 +421,7 @@ class EngineCheckViewModel(
             append("npuVerified: ").append(status.npuVerified).append('\n')
             status.npuBlockedReason?.let { append("npuFailed: ").append(it).append('\n') }
             append("cpuDownloaded: ").append(status.cpuInstalled).append('\n')
+            append("cpuChosen: ").append(status.cpuChosen).append('\n')
             _state.value.whisper?.let { whisper ->
                 if (whisper.error != null) {
                     append("Error: ").append(whisper.error).append('\n')

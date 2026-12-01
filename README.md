@@ -121,7 +121,9 @@ brings them to your other devices.
   Cancel keeps the live one. *Re-transcribe…* in a session's menu offers
   *Whisper on this phone* once it is downloaded. It runs on the Hexagon
   NPU of Snapdragon chips Qualcomm publishes a build for (#159), and on
-  the CPU elsewhere. *Transcribe while recording (experimental)* (#160)
+  the CPU elsewhere; on those chips the CPU model can be downloaded too,
+  and *Run Whisper on the CPU* (#183) uses it instead, e.g. to compare
+  their speed. *Transcribe while recording (experimental)* (#160)
   makes the live transcript come from Whisper too, a line a few seconds
   after each pause. See [*Whisper on the phone*](#whisper-on-the-phone).
 - **Import an audio file** as a session: *Import audio…* in Recordings' menu, or
@@ -1178,6 +1180,15 @@ loaded for each recording and released afterwards.
 - **On the CPU** everywhere else: sherpa-onnx's offline Whisper
   recognizer with the int8 export (about 1 GB), with the Settings
   thread count.
+- **On the CPU by choice** (#183): on a chip with an NPU build, the
+  Whisper card also offers *Download the CPU model*, at any time, and
+  *Run Whisper on the CPU* (off by default, not backed up). With it on
+  and the CPU model downloaded, Whisper runs on the CPU everywhere it is
+  used, Engine check included, even where the NPU works. What is on
+  record about the NPU is kept, so turning it off goes back to the NPU
+  without a new check. To compare the two on one phone, run Engine check
+  → *Check Whisper* with the switch on, then off; the report's
+  `--- Whisper ---` block has `runsOn`, `cpuChosen` and the RTF.
 
 ### Live Whisper (experimental)
 

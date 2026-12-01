@@ -66,6 +66,15 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun whisperOnCpu_defaultOff_andPersists() {
+        // Issue #183: the NPU stays the default where it works.
+        val repo = newRepository()
+        assertEquals(false, repo.settings.value.whisperOnCpu)
+        repo.update { it.copy(whisperOnCpu = true) }
+        assertEquals(true, newRepository().settings.value.whisperOnCpu)
+    }
+
+    @Test
     fun whisperLive_defaultOffWithTenSecondSegments_persists_andIsClamped() {
         // Issue #160: experimental live Whisper is opt-in.
         val repo = newRepository()

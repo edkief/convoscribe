@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.convoscribe.PresetPickerDialog
 import com.convoscribe.R
+import com.convoscribe.asr.WhisperStatus
 import com.convoscribe.audio.PlayerState
 import com.convoscribe.backup.BackupFailure
 import com.convoscribe.backup.BackupKind
@@ -128,6 +129,7 @@ import com.convoscribe.ui.settings.SettingsForm
 import com.convoscribe.ui.settings.SettingsPage
 import com.convoscribe.ui.settings.SettingsUiState
 import com.convoscribe.ui.settings.SyncSection
+import com.convoscribe.ui.settings.WhisperSection
 import com.convoscribe.ui.setup.SetupBody
 import com.convoscribe.ui.setup.SetupUiState
 import com.convoscribe.ui.speakers.EnrollmentPhase
@@ -869,6 +871,39 @@ class ScreenshotTest(private val variant: Variant) {
                 onDelete = {}
             )
         }
+    }
+
+    /** Whisper on a chip with an NPU build, nothing downloaded: the CPU model offered too (issue #183). */
+    @Test
+    fun settingsWhisperNpuChip() = capture("settings_whisper_npu_chip") {
+        WhisperSection(
+            status = WhisperStatus(null, "Snapdragon 8 Gen 3", false, false, null, false),
+            downloading = false,
+            checking = false,
+            auto = false,
+            onDownload = {},
+            onDownloadCpu = {},
+            onCheckNpu = {},
+            onDelete = {},
+            onAutoChange = {}
+        )
+    }
+
+    /** Both Whisper builds downloaded, with *Run Whisper on the CPU* on (issue #183). */
+    @Test
+    fun settingsWhisperCpuChosen() = capture("settings_whisper_cpu_chosen") {
+        WhisperSection(
+            status = WhisperStatus("cpu", "Snapdragon 8 Gen 3", true, true, null, true, cpuChosen = true),
+            downloading = false,
+            checking = false,
+            auto = true,
+            onDownload = {},
+            onDownloadCpu = {},
+            onCheckNpu = {},
+            onDelete = {},
+            onAutoChange = {},
+            onCpu = true
+        )
     }
 
     /** Indexing any time (issue #65), with *Index now* while sessions wait. */

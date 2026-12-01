@@ -333,6 +333,7 @@ fun SettingsScreen(navController: NavHostController, initialPage: String? = null
             onWhisperAutoChange = vm::setWhisperAuto,
             onWhisperLiveChange = vm::setWhisperLive,
             onWhisperLiveMaxSecondsChange = vm::setWhisperLiveMaxSeconds,
+            onWhisperOnCpuChange = vm::setWhisperOnCpu,
             onDownloadSemantic = {
                 ContextCompat.startForegroundService(
                     context,
@@ -443,6 +444,7 @@ internal class SettingsActions(
     val onWhisperAutoChange: (Boolean) -> Unit = {},
     val onWhisperLiveChange: (Boolean) -> Unit = {},
     val onWhisperLiveMaxSecondsChange: (Int) -> Unit = {},
+    val onWhisperOnCpuChange: (Boolean) -> Unit = {},
     val onDownloadSemantic: () -> Unit = {},
     val onDeleteSemantic: () -> Unit = {},
     val onSemanticIndexModeChange: (String) -> Unit = {},
@@ -700,7 +702,9 @@ private fun SettingsPageContent(
                 live = state.whisperLive,
                 liveMaxSeconds = state.whisperLiveMaxSeconds,
                 onLiveChange = actions.onWhisperLiveChange,
-                onLiveMaxSecondsChange = actions.onWhisperLiveMaxSecondsChange
+                onLiveMaxSecondsChange = actions.onWhisperLiveMaxSecondsChange,
+                onCpu = state.whisperOnCpu,
+                onOnCpuChange = actions.onWhisperOnCpuChange
             )
             TranscriptionServerSection(state = state, actions = actions)
             RecordingAdvanced(

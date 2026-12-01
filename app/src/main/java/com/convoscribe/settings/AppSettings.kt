@@ -104,7 +104,9 @@ import com.convoscribe.llm.SummaryTemplates
  * segment becomes a line once Whisper has decoded it, a few seconds
  * late. [whisperLiveMaxSeconds] caps a segment during continuous speech
  * (5..28 s): shorter means lines sooner, more CPU and heat, and a little
- * less accuracy at the cuts. Neither is backed up.
+ * less accuracy at the cuts. [whisperOnCpu] (issue #183) runs Whisper on
+ * the CPU model even on a chip whose NPU build works, e.g. to compare
+ * their speed. None of these is backed up.
  * [asrServerAuto] sends each stopped recording and each
  * import to the server, keeping the device transcript if that fails.
  *
@@ -168,6 +170,7 @@ data class AppSettings(
     val whisperAuto: Boolean = false,
     val whisperLive: Boolean = false,
     val whisperLiveMaxSeconds: Int = SettingsRepository.DEFAULT_WHISPER_LIVE_MAX_SECONDS,
+    val whisperOnCpu: Boolean = false,
     val syncServerUrl: String = "",
     val syncEnabled: Boolean = false,
     val syncAudioOnMobileData: Boolean = false,
