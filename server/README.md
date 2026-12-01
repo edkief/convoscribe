@@ -481,13 +481,16 @@ with the sync key, and the config answer gains `"decision": {"model"} | null`
   another request, can send nothing for minutes, and every hop on the way
   (the reverse proxy, the phone's network) may close a silent connection.
   A chat completion asking for server-sent events (`Accept:
-  text/event-stream`) therefore gets `: keepalive` comment lines after 15
-  seconds of silence, which every SSE client ignores. If the upstream
+  text/event-stream`) therefore opens with a `: keepalive` comment line,
+  so its headers go out at once (Next sends none before the first bytes),
+  and gets another after every 15 seconds of silence; every SSE client
+  ignores them. If the upstream
   hasn't even answered after 10 seconds, the server answers `200` itself
   and keeps the stream alive until it does; a failure after that comes as
   an OpenAI-style error event, `data: {"error": {"code", "message"}}` (the
   upstream's own error object for a `4xx` it passes back), since the status
-  is already sent. The web app's NDJSON routes send an empty line instead.
+  is already sent. The web app's NDJSON routes, and job streams, send an
+  empty line instead, first and after 15 seconds of silence.
 - A service with no upstream answers `404 not_offered`, and one the user
   wasn't given `403 service_not_allowed` (#145, see *Services per user*).
 - An upstream `400`, `404`, `413`, `422` or `429` is passed back as it is:
