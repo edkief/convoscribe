@@ -8,7 +8,7 @@ import { db } from '@/lib/db';
 import { stubServerEnv } from '@/test/env';
 import { ctx, request, setupSyncServer } from '@/test/http';
 import { answer, events, fakeLlm, firstEvent, type Reply } from '@/test/llm-upstream';
-import { expireJobs, JOB_KEPT_MS, recoverJobs, settleJobs } from './llm-jobs';
+import { expireJobs, JOB_KEPT_MS, JobError, recoverJobs, settleJobs, startJob as startLibJob } from './llm-jobs';
 
 setupSyncServer();
 const llm = fakeLlm(answer('The answer is 42.'), { LLM_JOBS_PER_OWNER: '2' });
@@ -222,5 +222,42 @@ describe('language-model jobs (#179)', () => {
       '00000000-0000-4000-8000-000000000002',
       '00000000-0000-4000-8000-000000000003',
     ]);
+  });
+
+  describe('worked out and finished inside the job (#180)', () => {
+    it('builds its messages in the job and runs onDone with the answer before it is done', async () => {
+      const seen: string[] = [];
+      const id = await startLibJob('default', async () => [{ role: 'user', content: 'Built later' }], {
+        onDone: async (text) => {
+          seen.push(text);
+          expect((await rowOf(id)).status).toBe('running');
+        },
+      });
+      await settleJobs();
+      expect(llm.calls.at(-1)).toEqual([{ role: 'user', content: 'Built later' }]);
+      expect(seen).toEqual(['The answer is 42.']);
+      expect(await rowOf(id)).toMatchObject({ status: 'done', text: 'The answer is 42.' });
+    });
+
+    it('fails with the code of a JobError thrown while preparing, without asking the model', async () => {
+      const calls = llm.calls.length;
+      const id = await startLibJob('default', async () => {
+        throw new JobError('no_sessions');
+      });
+      await settleJobs();
+      expect(llm.calls.length).toBe(calls);
+      expect(await rowOf(id)).toMatchObject({ status: 'failed', error: 'no_sessions' });
+      expect(await events(await get(id))).toEqual([{ error: 'no_sessions' }]);
+    });
+
+    it('fails when onDone fails', async () => {
+      const id = await startLibJob('default', MESSAGES as never, {
+        onDone: async () => {
+          throw new Error('disk full');
+        },
+      });
+      await settleJobs();
+      expect(await rowOf(id)).toMatchObject({ status: 'failed', error: 'internal', text: 'The answer is 42.' });
+    });
   });
 });

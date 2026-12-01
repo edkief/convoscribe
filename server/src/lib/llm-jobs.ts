@@ -66,12 +66,37 @@ export function jobMessages(body: Record<string, unknown>): LlmMessage[] {
   });
 }
 
+/** A job's own failure, ending it as `failed` with this code (#180). */
+export class JobError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+export type JobOptions = {
+  lowReasoning?: boolean;
+  /**
+   * Run once the answer is complete and before the job is marked done, as
+   * when an answer is saved where it belongs (#180). Throwing a [JobError]
+   * (or anything) ends the job as `failed` instead.
+   */
+  onDone?: (text: string) => Promise<void>;
+};
+
 /**
  * Start a job answering `messages` for `owner`, and return its id. It runs
  * until the model is done, it fails, or [cancelJob]: never because a request
  * went away. An owner with `LLM_JOBS_PER_OWNER` jobs running gets a 429.
+ *
+ * `messages` may be a function that works them out inside the job (#180),
+ * as when picking excerpts takes a while: it gets the job's signal, and a
+ * [JobError] it throws ends the job as `failed` with its code.
  */
-export async function startJob(owner: string, messages: LlmMessage[], options: { lowReasoning?: boolean } = {}): Promise<string> {
+export async function startJob(
+  owner: string,
+  messages: LlmMessage[] | ((signal: AbortSignal) => Promise<LlmMessage[]>),
+  options: JobOptions = {},
+): Promise<string> {
   let mine = 0;
   for (const job of running.values()) if (job.owner === owner) mine++;
   if (mine >= env().LLM_JOBS_PER_OWNER) throw new HttpError(429, 'too_many_jobs');
@@ -85,16 +110,20 @@ export async function startJob(owner: string, messages: LlmMessage[], options: {
     running.delete(id);
     throw err;
   }
-  void run(id, job, messages, options.lowReasoning ?? false);
+  void run(id, job, messages, options);
   return id;
 }
 
-async function run(id: string, job: Running, messages: LlmMessage[], lowReasoning: boolean) {
+/** Whether job `id` of `owner`'s is running in this process. */
+export const isRunning = (owner: string, id: string) => running.get(id)?.owner === owner;
+
+async function run(id: string, job: Running, messages: LlmMessage[] | ((signal: AbortSignal) => Promise<LlmMessage[]>), options: JobOptions) {
   let ended: NonNullable<Running['ended']> = { status: 'done', error: null };
   let savedAt = Date.now();
   let saving: Promise<unknown> = Promise.resolve();
   try {
-    for await (const piece of chatStream(messages, job.abort.signal, { lowReasoning })) {
+    const prompt = typeof messages === 'function' ? await messages(job.abort.signal) : messages;
+    for await (const piece of chatStream(prompt, job.abort.signal, { lowReasoning: options.lowReasoning ?? false })) {
       job.text += piece;
       wake(job);
       if (Date.now() - savedAt >= SAVE_EVERY_MS) {
@@ -106,10 +135,14 @@ async function run(id: string, job: Running, messages: LlmMessage[], lowReasonin
       }
     }
     if (!job.text.trim()) ended = { status: 'failed', error: 'empty_reply' };
+    else if (options.onDone) {
+      if (job.abort.signal.aborted) throw new Error('aborted');
+      await options.onDone(job.text);
+    }
   } catch (err) {
     if (job.abort.signal.aborted) {
       ended = { status: 'cancelled', error: null };
-    } else if (err instanceof LlmError) {
+    } else if (err instanceof LlmError || err instanceof JobError) {
       ended = { status: 'failed', error: err.code };
     } else {
       console.error(`llm job ${id} failed`, err);
