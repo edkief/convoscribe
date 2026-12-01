@@ -49,6 +49,5 @@ internal class WhisperStageClock(private val nanos: () -> Long = System::nanoTim
         }
     }
 
-    fun times(): WhisperStageTimes =
-        WhisperStageTimes(windows, encoderNs / 1_000_000L, steps, decoderNs / 1_000_000L)
+    fun times(): WhisperStageTimes = WhisperStageTimes(windows, encoderNs / 1_000_000L, steps, decoderNs / 1_000_000L)
 }

@@ -474,11 +474,19 @@ private fun WhisperCard(state: EngineCheckUiState, onRun: () -> Unit, modifier: 
                 whisper.stages?.let { stages ->
                     InfoRow(
                         stringResource(R.string.enginecheck_whisper_encoder),
-                        stringResource(R.string.enginecheck_whisper_encoder_value, stages.encoderMsPerWindow, stages.windows)
+                        stringResource(
+                            R.string.enginecheck_whisper_encoder_value,
+                            stages.encoderMsPerWindow,
+                            stages.windows
+                        )
                     )
                     InfoRow(
                         stringResource(R.string.enginecheck_whisper_decoder),
-                        stringResource(R.string.enginecheck_whisper_decoder_value, stages.decoderMsPerStep, stages.steps)
+                        stringResource(
+                            R.string.enginecheck_whisper_decoder_value,
+                            stages.decoderMsPerStep,
+                            stages.steps
+                        )
                     )
                 }
                 SupportingText(text = whisper.text.ifBlank { "—" })

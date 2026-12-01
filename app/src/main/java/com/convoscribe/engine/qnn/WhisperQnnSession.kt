@@ -92,7 +92,11 @@ internal class WhisperQnnSession private constructor(
                 uint16.withUint16(maskBuffer, MASK_SHAPE) { maskTensor ->
                     clock.step {
                         decoder.run(
-                            mapOf(INPUT_IDS to ids, POSITION_IDS to pos, ATTENTION_MASK to maskTensor) + selfCaches + cross
+                            mapOf(
+                                INPUT_IDS to ids,
+                                POSITION_IDS to pos,
+                                ATTENTION_MASK to maskTensor
+                            ) + selfCaches + cross
                         )
                     }
                 }
