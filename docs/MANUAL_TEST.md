@@ -3411,8 +3411,9 @@ Use a phone with a supported Snapdragon chip (as in section 68), about
 
 ## 75. Whisper on the GPU (issue #184, experimental)
 
-Nobody has run this on a phone yet: the first tester's Engine check
-report is the measurement the issue is waiting for. Most useful on a
+The first build was 12–15 times slower than the CPU on a Snapdragon 8
+Elite (its encoder ran almost entirely on the CPU); this checks the
+rebuilt one. Most useful on a
 Google Tensor phone (Pixel 9a / Tensor G4 above all), then any phone
 without a Snapdragon NPU build, then a Snapdragon one to compare all
 three. About 3 GB free.
@@ -3421,7 +3422,7 @@ three. About 3 GB free.
 
 1. Settings → *Recording & transcription* → *Whisper Large-v3-Turbo*,
    with Whisper deleted: under *Run Whisper on*, choose **GPU**.
-2. **Download Whisper for the GPU (1.73 GB)** and wait for it.
+2. **Download Whisper for the GPU (1.62 GB)** and wait for it.
 3. Engine check → **Check Whisper**. *Copy report*.
 4. **Check Whisper** again.
 5. Settings → **Download the CPU model**, choose **CPU**, Engine check →
@@ -3444,12 +3445,18 @@ three. About 3 GB free.
 - Step 2: the card says *Runs on the GPU (experimental).*
 - Step 3: the report's `--- Whisper ---` block has `runsOn: gpu`,
   `processor: gpu`, `gpuDownloaded: true`, `engine: whisper-gpu`, a
-  `loadMs`, the RTF and the sample's text ("Ask not what your country can
-  do for you…"). The first load compiles the model for the GPU and can
-  take a while.
-- Step 4: `loadMs` is lower than step 3's (the compiled GPU programs are
+  `loadMs`, the RTF, `encoderMs` (one window) and `decoderMs` with its
+  ms/step, and the sample's text ("Ask not what your country can do for
+  you…"). The card shows *Encoder* and *Decoder* rows too. The first load
+  compiles the encoder for the GPU and can take a while.
+- Step 3, on a Snapdragon 8 Elite: the encoder takes a few seconds at
+  most, not about a minute, and the decoder about 17–20 ms per token. An
+  encoder near a minute means the GPU delegate is again taking only part
+  of it.
+- Step 4: `loadMs` is lower than step 3's (the compiled GPU program is
   cached); the RTF is about the same.
-- Step 5: `engine: whisper-cpu` (and `whisper-npu`) with their RTFs.
+- Step 5: `engine: whisper-cpu` (and `whisper-npu`, with its own
+  `encoderMs` and `decoderMs`) with their RTFs.
   **Post the three reports (and the phone model) on issue #184.**
 - Step 6: the session is transcribed; session info shows
   `asr-whisper-turbo-gpu-litert` and engine `gpu`. Note how warm the
