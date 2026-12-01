@@ -263,3 +263,121 @@ describe('proxyToUpstream', () => {
     await expectFailure(await proxyToUpstream(post('x'), 'llm', '/chat/completions'), 'upstream_unreachable', /unreachable/);
   });
 });
+
+describe('keeping a stream of events alive (#179)', () => {
+  const events = { accept: 'text/event-stream' };
+  const decoder = new TextDecoder();
+  const readAll = async (res: Response) => {
+    let text = '';
+    const reader = res.body!.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return text;
+      text += decoder.decode(value);
+    }
+  };
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('sends a keepalive while the model is silent between lines, and never mid-line', async () => {
+    await resetAiProxy({ keepaliveMs: 30 });
+    handler = (req, res) => {
+      req.resume();
+      req.on('end', async () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write('data: one\n\n');
+        await wait(150);
+        res.write('data: tw');
+        await wait(150);
+        res.end('o\n\ndata: [DONE]\n\n');
+      });
+    };
+    const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
+    expect(res.status).toBe(200);
+    const text = await readAll(res);
+    expect(text).toMatch(/^data: one\n\n(: keepalive\n\n)+data: two\n\ndata: \[DONE\]\n\n$/);
+  });
+
+  it('answers 200 with keepalives when the model is slow to answer at all, then passes its events', async () => {
+    await resetAiProxy({ keepaliveMs: 30, headerGraceMs: 20 });
+    handler = (req, res) => {
+      req.resume();
+      req.on('end', async () => {
+        await wait(200);
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end('data: late\n\ndata: [DONE]\n\n');
+      });
+    };
+    const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/event-stream');
+    expect(await readAll(res)).toMatch(/^(: keepalive\n\n)+data: late\n\ndata: \[DONE\]\n\n$/);
+  });
+
+  it('turns a late failure into an error event, without the upstream detail', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await resetAiProxy({ keepaliveMs: 30, headerGraceMs: 20 });
+    handler = (req, res) => {
+      req.resume();
+      req.on('end', async () => {
+        await wait(100);
+        res.writeHead(500, { 'content-type': 'text/plain' });
+        res.end('secret stack trace');
+      });
+    };
+    const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
+    const text = await readAll(res);
+    expect(text).toMatch(/data: \{"error":\{"code":"upstream_error","message":"[^"]+"\}\}\n\n$/);
+    expect(text).not.toContain('secret');
+  });
+
+  it('passes a late error the caller caused through as an error event', async () => {
+    await resetAiProxy({ keepaliveMs: 30, headerGraceMs: 20 });
+    handler = (req, res) => {
+      req.resume();
+      req.on('end', async () => {
+        await wait(100);
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end('{"error":{"message":"context too long","type":"invalid_request_error"}}');
+      });
+    };
+    const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
+    expect(await readAll(res)).toMatch(/data: \{"error":\{"message":"context too long","type":"invalid_request_error"\}\}\n\n$/);
+  });
+
+  it('still answers a quick error with its own status', async () => {
+    handler = answer(429, '{"error":{"message":"slow down"}}');
+    const res = await proxyToUpstream(post('{"stream":true}', events), 'llm', '/chat/completions');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: { message: 'slow down' } });
+  });
+
+  it('leaves an answer that is not a stream of events alone', async () => {
+    await resetAiProxy({ keepaliveMs: 30, headerGraceMs: 20 });
+    handler = (req, res) => {
+      req.resume();
+      req.on('end', async () => {
+        await wait(150);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{"ok":true}');
+      });
+    };
+    const res = await proxyToUpstream(post('{}'), 'llm', '/chat/completions');
+    expect(await res.text()).toBe('{"ok":true}');
+  });
+
+  it('cancels a slow upstream when the caller goes away while waiting', async () => {
+    await resetAiProxy({ keepaliveMs: 30, headerGraceMs: 20 });
+    let closed!: () => void;
+    const gone = new Promise<void>((resolve) => (closed = resolve));
+    handler = (req, res) => {
+      req.resume();
+      res.on('close', closed);
+    };
+    const abort = new AbortController();
+    const res = await proxyToUpstream(post('{"stream":true}', events, abort.signal), 'llm', '/chat/completions');
+    expect(res.status).toBe(200);
+    abort.abort();
+    await gone;
+  });
+});
+

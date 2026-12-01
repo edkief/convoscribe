@@ -1,3 +1,4 @@
+import { keepaliveInterval } from './ai-proxy';
 import { HttpError } from './http';
 import { LlmError } from './llm-client';
 
@@ -10,17 +11,31 @@ export type Send<E> = (event: E) => void;
  * request aborts `signal`, so the model is cancelled and nothing more is
  * sent. A failure in `run` ends the stream with `{ error: code }`: the code of
  * an [LlmError] or [HttpError] (`conflict` when the session changed), else
- * `internal`, logged under `label`.
+ * `internal`, logged under `label`. While `run` sends nothing, an empty line
+ * goes out every [keepaliveInterval], which readers skip, so no hop on the
+ * way closes a stream whose model is still thinking (#179).
  */
 export function ndjsonResponse<E extends object>(req: Request, label: string, run: (send: Send<E | { error: string }>, signal: AbortSignal) => Promise<void>): Response {
   const abort = new AbortController();
   req.signal.addEventListener('abort', () => abort.abort(), { once: true });
   const encoder = new TextEncoder();
+  let timer: NodeJS.Timeout | undefined;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (event: E | { error: string }) => {
-        if (!abort.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
+      let sentAt = Date.now();
+      const write = (line: string) => {
+        if (abort.signal.aborted) return;
+        controller.enqueue(encoder.encode(line + '\n'));
+        sentAt = Date.now();
       };
+      const send = (event: E | { error: string }) => write(JSON.stringify(event));
+      const every = keepaliveInterval();
+      timer = setInterval(
+        () => {
+          if (Date.now() - sentAt >= every) write('');
+        },
+        Math.max(1, Math.min(1000, every / 4)),
+      );
       try {
         await run(send, abort.signal);
       } catch (err) {
@@ -33,6 +48,7 @@ export function ndjsonResponse<E extends object>(req: Request, label: string, ru
           }
         }
       } finally {
+        clearInterval(timer);
         try {
           controller.close();
         } catch {
@@ -41,6 +57,7 @@ export function ndjsonResponse<E extends object>(req: Request, label: string, ru
       }
     },
     cancel() {
+      clearInterval(timer);
       abort.abort();
     },
   });
