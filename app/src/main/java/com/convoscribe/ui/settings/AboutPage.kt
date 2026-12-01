@@ -141,7 +141,7 @@ internal fun AboutSection(
         AboutModelRow(
             name = stringResource(R.string.settings_about_whisper_gpu_name),
             licence = stringResource(R.string.settings_about_whisper_gpu_licence),
-            url = "https://github.com/openai/whisper"
+            url = "https://huggingface.co/edkief/whisper-large-v3-turbo-litert"
         )
         AboutModelRow(
             name = stringResource(R.string.settings_about_silero_name),
