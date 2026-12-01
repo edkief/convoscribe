@@ -139,6 +139,11 @@ internal fun AboutSection(
             url = "https://huggingface.co/qualcomm/Whisper-Large-V3-Turbo"
         )
         AboutModelRow(
+            name = stringResource(R.string.settings_about_whisper_gpu_name),
+            licence = stringResource(R.string.settings_about_whisper_gpu_licence),
+            url = "https://github.com/openai/whisper"
+        )
+        AboutModelRow(
             name = stringResource(R.string.settings_about_silero_name),
             licence = stringResource(R.string.settings_about_silero_licence),
             url = "https://github.com/snakers4/silero-vad"
@@ -147,6 +152,11 @@ internal fun AboutSection(
             name = stringResource(R.string.settings_about_sherpa_name),
             licence = stringResource(R.string.settings_about_sherpa_licence),
             url = "https://github.com/k2-fsa/sherpa-onnx"
+        )
+        AboutModelRow(
+            name = stringResource(R.string.settings_about_litert_name),
+            licence = stringResource(R.string.settings_about_litert_licence),
+            url = "https://github.com/google-ai-edge/LiteRT"
         )
         AboutModelRow(
             name = stringResource(R.string.settings_about_qnn_name),

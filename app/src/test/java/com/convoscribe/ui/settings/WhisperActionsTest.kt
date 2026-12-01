@@ -1,10 +1,11 @@
 package com.convoscribe.ui.settings
 
+import com.convoscribe.asr.WhisperProcessor
 import com.convoscribe.asr.WhisperStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Which Whisper actions Settings offers (issues #159, #183). */
+/** Which Whisper actions Settings offers (issues #159, #183, #184). */
 class WhisperActionsTest {
 
     private fun status(
@@ -13,15 +14,18 @@ class WhisperActionsTest {
         verified: Boolean = false,
         blocked: String? = null,
         cpu: Boolean = false,
-        cpuChosen: Boolean = false
+        cpuChosen: Boolean = false,
+        processor: WhisperProcessor? = if (cpuChosen) WhisperProcessor.CPU else null,
+        gpu: Boolean = false
     ): WhisperStatus {
         val engine = when {
+            processor == WhisperProcessor.GPU && gpu -> "gpu"
             cpuChosen -> "cpu"
             npu && verified && blocked == null -> "npu"
             cpu -> "cpu"
             else -> null
         }
-        return WhisperStatus(engine, chip, npu, verified, blocked, cpu, cpuChosen)
+        return WhisperStatus(engine, chip, npu, verified, blocked, cpu, cpuChosen, processor, gpu)
     }
 
     @Test
@@ -31,7 +35,7 @@ class WhisperActionsTest {
             downloadCpu = false,
             cpuAsFallback = false,
             checkNpu = false,
-            cpuSwitch = false
+            downloadGpu = false
         )
         assertEquals(none, whisperActions(status(chip = null), checking = false))
         assertEquals(none, whisperActions(status(chip = null, cpu = true), checking = false))
@@ -42,7 +46,7 @@ class WhisperActionsTest {
         val actions = whisperActions(status(), checking = false)
         assertEquals(true, actions.downloadCpu)
         assertEquals(false, actions.cpuAsFallback)
-        assertEquals(true, actions.cpuSwitch)
+        assertEquals(false, actions.downloadGpu)
     }
 
     @Test
@@ -79,7 +83,7 @@ class WhisperActionsTest {
     }
 
     @Test
-    fun bothDownloaded_andCpuChosen_keepsTheSwitch_andNoDownloads() {
+    fun bothDownloaded_andCpuChosen_offersNoDownloads() {
         val both = status(npu = true, verified = true, cpu = true, cpuChosen = true)
         val actions = whisperActions(both, checking = false)
         assertEquals(
@@ -88,9 +92,35 @@ class WhisperActionsTest {
                 downloadCpu = false,
                 cpuAsFallback = false,
                 checkNpu = false,
-                cpuSwitch = true
+                downloadGpu = false
             ),
             actions
         )
+    }
+
+    @Test
+    fun gpuChosen_offersItsBuild_untilDownloaded() {
+        for (chip in listOf("Snapdragon 8 Gen 3", null)) {
+            assertEquals(true, whisperActions(status(chip = chip, processor = WhisperProcessor.GPU), false).downloadGpu)
+            assertEquals(
+                false,
+                whisperActions(status(chip = chip, processor = WhisperProcessor.GPU, gpu = true), false).downloadGpu
+            )
+        }
+    }
+
+    @Test
+    fun gpuOnly_onAChipWithoutAnNpuBuild_offersTheCpuModelAsItsFallback() {
+        val actions = whisperActions(status(chip = null, processor = WhisperProcessor.GPU, gpu = true), false)
+        assertEquals(true, actions.downloadCpu)
+        assertEquals(false, actions.downloadNpu)
+    }
+
+    @Test
+    fun processorChoice_offersTheNpuOnlyOnAChipWithABuild() {
+        assertEquals(WhisperProcessor.entries, whisperProcessorOptions(status()))
+        assertEquals(listOf(WhisperProcessor.GPU, WhisperProcessor.CPU), whisperProcessorOptions(status(chip = null)))
+        assertEquals(WhisperProcessor.NPU, defaultWhisperProcessor(status()))
+        assertEquals(WhisperProcessor.CPU, defaultWhisperProcessor(status(chip = null)))
     }
 }

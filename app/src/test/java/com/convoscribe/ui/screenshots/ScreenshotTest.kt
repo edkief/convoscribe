@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.convoscribe.PresetPickerDialog
 import com.convoscribe.R
+import com.convoscribe.asr.WhisperProcessor
 import com.convoscribe.asr.WhisperStatus
 import com.convoscribe.audio.PlayerState
 import com.convoscribe.backup.BackupFailure
@@ -889,11 +890,20 @@ class ScreenshotTest(private val variant: Variant) {
         )
     }
 
-    /** Both Whisper builds downloaded, with *Run Whisper on the CPU* on (issue #183). */
+    /** Both Whisper builds downloaded, with the CPU chosen (issues #183, #184). */
     @Test
     fun settingsWhisperCpuChosen() = capture("settings_whisper_cpu_chosen") {
         WhisperSection(
-            status = WhisperStatus("cpu", "Snapdragon 8 Gen 3", true, true, null, true, cpuChosen = true),
+            status = WhisperStatus(
+                "cpu",
+                "Snapdragon 8 Gen 3",
+                true,
+                true,
+                null,
+                true,
+                cpuChosen = true,
+                processor = WhisperProcessor.CPU
+            ),
             downloading = false,
             checking = false,
             auto = true,
@@ -902,7 +912,51 @@ class ScreenshotTest(private val variant: Variant) {
             onCheckNpu = {},
             onDelete = {},
             onAutoChange = {},
-            onCpu = true
+            processor = WhisperProcessor.CPU
+        )
+    }
+
+    /** The GPU chosen on a chip with no NPU build, before its download (issue #184). */
+    @Test
+    fun settingsWhisperGpuNotDownloaded() = capture("settings_whisper_gpu_not_downloaded") {
+        WhisperSection(
+            status = WhisperStatus(null, null, false, false, null, false, processor = WhisperProcessor.GPU),
+            downloading = false,
+            checking = false,
+            auto = false,
+            onDownload = {},
+            onDownloadCpu = {},
+            onCheckNpu = {},
+            onDelete = {},
+            onAutoChange = {},
+            processor = WhisperProcessor.GPU
+        )
+    }
+
+    /** Whisper on the GPU after a failure, running on the CPU meanwhile (issue #184). */
+    @Test
+    fun settingsWhisperGpuFailed() = capture("settings_whisper_gpu_failed") {
+        WhisperSection(
+            status = WhisperStatus(
+                "cpu",
+                null,
+                false,
+                false,
+                null,
+                true,
+                processor = WhisperProcessor.GPU,
+                gpuInstalled = true,
+                gpuBlockedReason = "Failed to compile the model for the GPU"
+            ),
+            downloading = false,
+            checking = false,
+            auto = true,
+            onDownload = {},
+            onDownloadCpu = {},
+            onCheckNpu = {},
+            onDelete = {},
+            onAutoChange = {},
+            processor = WhisperProcessor.GPU
         )
     }
 

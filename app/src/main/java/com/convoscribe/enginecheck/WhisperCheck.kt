@@ -10,8 +10,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Time on-device Whisper (issue #158) over the sample clip [sampleFile]
- * in English, reported as [engine] ([WHISPER_ENGINE] or
- * [WHISPER_NPU_ENGINE], issue #159). Loading the model
+ * in English, reported as [engine] ([WHISPER_ENGINE],
+ * [WHISPER_NPU_ENGINE] (issue #159) or [WHISPER_GPU_ENGINE] (issue #184)). Loading the model
  * ([WhisperRecognizer.openDecoder], seconds for the 2 GB NPU build) is
  * [EngineCheckResult.initMs] and transcribing the clip is
  * [EngineCheckResult.processMs], so the real-time factor is the
@@ -63,3 +63,6 @@ const val WHISPER_ENGINE: String = "whisper-cpu"
 
 /** [EngineCheckResult.engine] of a Whisper check on the NPU (issue #159). */
 const val WHISPER_NPU_ENGINE: String = "whisper-npu"
+
+/** [EngineCheckResult.engine] of a Whisper check on the GPU (issue #184). */
+const val WHISPER_GPU_ENGINE: String = "whisper-gpu"

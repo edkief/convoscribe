@@ -497,14 +497,48 @@ object ModelCatalog {
     fun whisperNpuBundles(socModel: String?): List<ModelBundle> =
         whisperNpuFor(socModel)?.let { listOf(it.bundle, WHISPER_TOKENS, VAD_SILERO) } ?: emptyList()
 
-    /** Every Whisper bundle (CPU, NPU, tokens, VAD), for *Delete*. */
+    /**
+     * Where the LiteRT Whisper build (issue #184) is hosted: one file per
+     * model graph, made by `scripts/convert-whisper-litert.sh`, with the
+     * sizes it prints. Pin it to the revision the files were uploaded
+     * at, like the other Hugging Face models.
+     */
+    private const val WHISPER_GPU_BASE =
+        "https://huggingface.co/edkief/whisper-large-v3-turbo-litert/resolve/main/"
+
+    /**
+     * Whisper Large-v3-Turbo converted for LiteRT (issue #184,
+     * experimental): fp16 weights, fixed shapes, the same interface as
+     * the NPU build, about 1.7 GB. Run on the GPU by
+     * [com.convoscribe.engine.litert.LiteRtWhisperRecognizer], so one
+     * build serves every chip. MIT licence (OpenAI).
+     */
+    val WHISPER_GPU: ModelBundle = ModelBundle(
+        id = "asr-whisper-turbo-gpu-litert",
+        displayName = "Whisper Large-v3-Turbo (GPU)",
+        kind = ModelKind.OFFLINE_ASR,
+        language = null,
+        files = listOf(
+            ModelFile("encoder.tflite", WHISPER_GPU_BASE + "encoder.tflite", WHISPER_GPU_ENCODER_BYTES),
+            ModelFile("decoder.tflite", WHISPER_GPU_BASE + "decoder.tflite", WHISPER_GPU_DECODER_BYTES),
+            ModelFile("metadata.json", WHISPER_GPU_BASE + "metadata.json", WHISPER_GPU_METADATA_BYTES)
+        )
+    )
+    private const val WHISPER_GPU_ENCODER_BYTES = 1_410_710_768L
+    private const val WHISPER_GPU_DECODER_BYTES = 317_854_528L
+    private const val WHISPER_GPU_METADATA_BYTES = 1_323L
+
+    /** What Whisper on the GPU (issue #184) needs, downloaded together. */
+    val whisperGpuBundles: List<ModelBundle> = listOf(WHISPER_GPU, WHISPER_TOKENS, VAD_SILERO)
+
+    /** Every Whisper bundle (CPU, NPU, GPU, tokens, VAD), for *Delete*. */
     val allWhisperBundles: List<ModelBundle>
-        get() = whisperBundles + WHISPER_TOKENS + whisperNpuAssets.map { it.bundle }
+        get() = whisperBundles + WHISPER_TOKENS + whisperNpuAssets.map { it.bundle } + WHISPER_GPU
 
     val all: List<ModelBundle> =
         listOf(
             ASR_EN, ASR_EN_NPU, ASR_FR, SEGMENTATION, EMBEDDING, EMBEDDING_CAMPPLUS, CLEANUP, TEXT_EMBEDDING_GEMMA,
-            ASR_WHISPER_TURBO, VAD_SILERO, WHISPER_TOKENS
+            ASR_WHISPER_TURBO, VAD_SILERO, WHISPER_TOKENS, WHISPER_GPU
         ) + whisperNpuAssets.map { it.bundle }
 
     /**

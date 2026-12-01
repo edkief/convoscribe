@@ -41,6 +41,7 @@ import com.convoscribe.enginecheck.DeviceInfo
 import com.convoscribe.enginecheck.EngineCheckResult
 import com.convoscribe.enginecheck.LiveCleanupVerdict
 import com.convoscribe.enginecheck.NpuProbeClient
+import com.convoscribe.enginecheck.WHISPER_GPU_ENGINE
 import com.convoscribe.enginecheck.measureCleanup
 import com.convoscribe.enginecheck.measureSemantic
 import com.convoscribe.enginecheck.measureWhisper
@@ -122,12 +123,25 @@ fun EngineCheckScreen(navController: androidx.navigation.NavHostController) {
 
                         // The NPU build runs in the probe process, so a native
                         // crash cannot close the app, and its verdict decides
-                        // whether recordings use the NPU (issue #159). *Run
-                        // Whisper on the CPU* times the CPU model instead, to
-                        // compare the two (issue #183).
+                        // whether recordings use the NPU (issue #159). With
+                        // the GPU chosen (issue #184) its build is timed in
+                        // the app, and a failure or a success here decides
+                        // whether recordings use it; with the CPU chosen
+                        // (issue #183) the CPU model is, to compare them.
                         override suspend fun run(sampleFile: File): EngineCheckResult {
                             val status = container.whisperRecognizer.status()
-                            return if (status.npuInstalled && !status.cpuChosen) {
+                            return if (status.gpuChosen && status.gpuInstalled) {
+                                measureWhisper(
+                                    recognizer = container.whisperGpuRecognizer,
+                                    sampleFile = sampleFile,
+                                    engine = WHISPER_GPU_ENGINE,
+                                    clock = { System.nanoTime() / 1_000_000L }
+                                ).also { result ->
+                                    val availability = container.npuAvailability
+                                    result.error?.let(availability::markWhisperGpuFailed)
+                                        ?: availability.clearWhisperGpu()
+                                }
+                            } else if (status.npuInstalled && !status.cpuChosen) {
                                 container.whisperNpuProbe.runWhisper(sampleFile)
                             } else {
                                 measureWhisper(

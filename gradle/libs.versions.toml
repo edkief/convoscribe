@@ -24,6 +24,9 @@ roborazzi = "1.40.1"
 markdownRenderer = "0.28.0"
 # Java API only: the native runtime is sherpa-onnx's libonnxruntime.so (1.29.0, Microsoft's onnxruntime-android-qnn build with the QNN provider), see app/build.gradle.kts.
 onnxruntime = "1.29.0"
+# Whisper on the GPU (issue #184): the Java Interpreter and its GPU delegate. 2.x moves to a
+# Kotlin API built with Kotlin 2.4, which this project's Kotlin 2.0 cannot read.
+litert = "1.4.2"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -58,6 +61,9 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 onnxruntime-desktop = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
+litert-gpu-api = { module = "com.google.ai.edge.litert:litert-gpu-api", version.ref = "litert" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }

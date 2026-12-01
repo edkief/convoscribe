@@ -186,6 +186,10 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.commons.compress)
     implementation(libs.onnxruntime.android)
+    // Whisper on the GPU (issue #184).
+    implementation(libs.litert)
+    implementation(libs.litert.gpu)
+    implementation(libs.litert.gpu.api)
 
     testImplementation(libs.junit)
     // Host runtime for the opt-in real-model embedding test (issue #61).

@@ -1,6 +1,7 @@
 package com.convoscribe.enginecheck
 
 import android.content.SharedPreferences
+import com.convoscribe.asr.WhisperGpuState
 import com.convoscribe.asr.WhisperNpuState
 
 /**
@@ -65,9 +66,22 @@ class NpuAvailability(private val prefs: SharedPreferences) {
         prefs.edit().remove(KEY_WHISPER_BLOCKED_REASON).putBoolean(KEY_WHISPER_VERIFIED, true).apply()
     }
 
-    /** Forget Whisper's NPU state, e.g. when its model is deleted. */
+    /** Forget Whisper's NPU and GPU state, e.g. when its models are deleted. */
     fun clearWhisper() {
-        prefs.edit().remove(KEY_WHISPER_BLOCKED_REASON).remove(KEY_WHISPER_VERIFIED).apply()
+        prefs.edit().remove(KEY_WHISPER_BLOCKED_REASON).remove(KEY_WHISPER_VERIFIED)
+            .remove(KEY_WHISPER_GPU_BLOCKED_REASON).apply()
+    }
+
+    /** Why Whisper on the GPU (issue #184) failed last, or `null`. */
+    fun whisperGpuBlockedReason(): String? = prefs.getString(KEY_WHISPER_GPU_BLOCKED_REASON, null)
+
+    fun markWhisperGpuFailed(reason: String) {
+        prefs.edit().putString(KEY_WHISPER_GPU_BLOCKED_REASON, reason).apply()
+    }
+
+    /** Forget a GPU failure: the GPU is chosen again. */
+    fun clearWhisperGpu() {
+        prefs.edit().remove(KEY_WHISPER_GPU_BLOCKED_REASON).apply()
     }
 
     companion object {
@@ -76,6 +90,7 @@ class NpuAvailability(private val prefs: SharedPreferences) {
         private const val KEY_VERIFIED = "verified"
         private const val KEY_WHISPER_BLOCKED_REASON = "whisperBlockedReason"
         private const val KEY_WHISPER_VERIFIED = "whisperVerified"
+        private const val KEY_WHISPER_GPU_BLOCKED_REASON = "whisperGpuBlockedReason"
     }
 }
 
@@ -84,4 +99,10 @@ fun NpuAvailability.whisperState(): WhisperNpuState = object : WhisperNpuState {
     override fun blockedReason(): String? = whisperBlockedReason()
     override fun isVerified(): Boolean = isWhisperVerified()
     override fun markFailed(reason: String) = markWhisperFailed(reason)
+}
+
+/** Whisper's GPU failure record (issue #184), as [com.convoscribe.asr.WhisperEngine] reads and writes it. */
+fun NpuAvailability.whisperGpuState(): WhisperGpuState = object : WhisperGpuState {
+    override fun blockedReason(): String? = whisperGpuBlockedReason()
+    override fun markFailed(reason: String) = markWhisperGpuFailed(reason)
 }

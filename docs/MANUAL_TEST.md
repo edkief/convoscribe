@@ -3365,6 +3365,10 @@ server README, *Embeddings*) and restart the server.
 
 ## 74. Whisper on the CPU on an NPU chip (issue #183)
 
+Since issue #184 the *Run Whisper on the CPU* switch is the *Run Whisper
+on* choice (section 75): "turn on" means choosing **CPU**, "turn off"
+choosing **NPU**.
+
 Use a phone with a supported Snapdragon chip (as in section 68), about
 2.5 GB free, and the English models.
 
@@ -3404,6 +3408,62 @@ Use a phone with a supported Snapdragon chip (as in section 68), about
 - On a phone without an NPU build (e.g. the Boox or a Pixel) the card has
   one CPU download and no *Run Whisper on the CPU* switch, as in
   section 67.
+
+## 75. Whisper on the GPU (issue #184, experimental)
+
+Nobody has run this on a phone yet: the first tester's Engine check
+report is the measurement the issue is waiting for. Most useful on a
+Google Tensor phone (Pixel 9a / Tensor G4 above all), then any phone
+without a Snapdragon NPU build, then a Snapdragon one to compare all
+three. About 3 GB free.
+
+**Steps**
+
+1. Settings → *Recording & transcription* → *Whisper Large-v3-Turbo*,
+   with Whisper deleted: under *Run Whisper on*, choose **GPU**.
+2. **Download Whisper for the GPU (1.73 GB)** and wait for it.
+3. Engine check → **Check Whisper**. *Copy report*.
+4. **Check Whisper** again.
+5. Settings → **Download the CPU model**, choose **CPU**, Engine check →
+   **Check Whisper**, *Copy report*. On a Snapdragon phone with the NPU
+   build, also choose **NPU** and check again.
+6. Choose **GPU** again. With *Transcribe again with Whisper* on, record
+   a minute of speech and **Stop**. Open the session's info.
+7. Turn on *Transcribe while recording (experimental)*, record a minute
+   and stop.
+8. Force a GPU failure: `adb shell run-as com.convoscribe rm
+   files/models/asr-whisper-turbo-gpu-litert/decoder.tflite`, then
+   *Re-transcribe…* → *Whisper on this phone* on a session.
+9. Choose **CPU**, then **GPU** again; read the card.
+
+**Expected**
+
+- Step 1: the card says *The GPU is chosen; download its build to use
+  it.* and offers *Download Whisper for the GPU*. On a Snapdragon phone
+  the choice has NPU, GPU and CPU; elsewhere GPU and CPU.
+- Step 2: the card says *Runs on the GPU (experimental).*
+- Step 3: the report's `--- Whisper ---` block has `runsOn: gpu`,
+  `processor: gpu`, `gpuDownloaded: true`, `engine: whisper-gpu`, a
+  `loadMs`, the RTF and the sample's text ("Ask not what your country can
+  do for you…"). The first load compiles the model for the GPU and can
+  take a while.
+- Step 4: `loadMs` is lower than step 3's (the compiled GPU programs are
+  cached); the RTF is about the same.
+- Step 5: `engine: whisper-cpu` (and `whisper-npu`) with their RTFs.
+  **Post the three reports (and the phone model) on issue #184.**
+- Step 6: the session is transcribed; session info shows
+  `asr-whisper-turbo-gpu-litert` and engine `gpu`. Note how warm the
+  phone gets.
+- Step 7: lines arrive a few seconds after each pause, as with the CPU
+  or the NPU.
+- Step 8: the re-transcription still finishes, on the CPU (or a
+  verified NPU); the card says *The GPU failed (…); choose GPU again to
+  retry.* and the report has `gpuFailed`.
+- Step 9: the failure line is gone and the card says the GPU build must
+  be downloaded (the deleted file); **Download Whisper for the GPU**
+  brings it back.
+- If LiteRT does not support the phone's GPU, step 3 shows an error
+  *LiteRT does not support this phone's GPU* and recordings use the CPU.
 
 ## Troubleshooting
 

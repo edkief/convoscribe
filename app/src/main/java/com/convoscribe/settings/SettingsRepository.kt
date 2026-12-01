@@ -1,6 +1,7 @@
 package com.convoscribe.settings
 
 import android.content.SharedPreferences
+import com.convoscribe.asr.WhisperProcessor
 import com.convoscribe.asr.server.ServerAsrConfig
 import com.convoscribe.data.ParticipantsCodec
 import com.convoscribe.decision.DecisionConfig
@@ -102,7 +103,8 @@ class SettingsRepository(
             putBoolean(KEY_WHISPER_AUTO, next.whisperAuto)
             putBoolean(KEY_WHISPER_LIVE, next.whisperLive)
             putInt(KEY_WHISPER_LIVE_MAX_SECONDS, next.whisperLiveMaxSeconds)
-            putBoolean(KEY_WHISPER_ON_CPU, next.whisperOnCpu)
+            putOrRemove(KEY_WHISPER_PROCESSOR, next.whisperProcessor?.name)
+            remove(KEY_WHISPER_ON_CPU)
             putString(KEY_SYNC_SERVER_URL, next.syncServerUrl)
             putBoolean(KEY_SYNC_ENABLED, next.syncEnabled)
             putBoolean(KEY_SYNC_AUDIO_ON_MOBILE_DATA, next.syncAudioOnMobileData)
@@ -318,7 +320,7 @@ class SettingsRepository(
             whisperAuto = prefs.getBoolean(KEY_WHISPER_AUTO, false),
             whisperLive = prefs.getBoolean(KEY_WHISPER_LIVE, false),
             whisperLiveMaxSeconds = prefs.getInt(KEY_WHISPER_LIVE_MAX_SECONDS, DEFAULT_WHISPER_LIVE_MAX_SECONDS),
-            whisperOnCpu = prefs.getBoolean(KEY_WHISPER_ON_CPU, false),
+            whisperProcessor = readWhisperProcessor(),
             syncServerUrl = (prefs.getString(KEY_SYNC_SERVER_URL, "") ?: "").trim().trimEnd('/'),
             syncEnabled = prefs.getBoolean(KEY_SYNC_ENABLED, false),
             syncAudioOnMobileData = prefs.getBoolean(KEY_SYNC_AUDIO_ON_MOBILE_DATA, false),
@@ -395,6 +397,17 @@ class SettingsRepository(
      * value saved since (which sets [KEY_DECISION_FOR_TALKING_POINTS_CHOSEN])
      * is the user's.
      */
+    /**
+     * Where Whisper runs (issue #184); an old *Run Whisper on the CPU*
+     * (issue #183) reads as [WhisperProcessor.CPU] until the next save
+     * replaces it.
+     */
+    private fun readWhisperProcessor(): WhisperProcessor? {
+        val chosen = prefs.getString(KEY_WHISPER_PROCESSOR, null)
+        return WhisperProcessor.entries.firstOrNull { it.name == chosen }
+            ?: WhisperProcessor.CPU.takeIf { prefs.getBoolean(KEY_WHISPER_ON_CPU, false) }
+    }
+
     private fun loadDecisionForTalkingPoints(): Boolean =
         prefs.getBoolean(KEY_DECISION_FOR_TALKING_POINTS_CHOSEN, false) &&
             prefs.getBoolean(KEY_DECISION_FOR_TALKING_POINTS, false)
@@ -450,7 +463,10 @@ class SettingsRepository(
         const val KEY_WHISPER_AUTO = "whisperAuto"
         const val KEY_WHISPER_LIVE = "whisperLive"
         const val KEY_WHISPER_LIVE_MAX_SECONDS = "whisperLiveMaxSeconds"
+
+        /** *Run Whisper on the CPU* (issue #183), read once into [KEY_WHISPER_PROCESSOR]. */
         const val KEY_WHISPER_ON_CPU = "whisperOnCpu"
+        const val KEY_WHISPER_PROCESSOR = "whisperProcessor"
 
         /** Live Whisper's longest segment (issue #160), in seconds. */
         const val DEFAULT_WHISPER_LIVE_MAX_SECONDS = 10

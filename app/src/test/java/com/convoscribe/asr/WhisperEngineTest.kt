@@ -66,10 +66,32 @@ class WhisperEngineTest {
     private var chip: String? = "Snapdragon 8 Gen 3"
     private var npuInstalled = true
     private var cpuInstalled = true
-    private var onCpu = false
+    private var processor: WhisperProcessor? = null
     private val file = File("unused.wav")
 
-    private val engine = WhisperEngine(npu, cpu, { chip }, { npuInstalled }, { cpuInstalled }, state, { onCpu })
+    private val gpu = Fake("gpu")
+    private var gpuInstalled = true
+    private val gpuState = GpuState()
+
+    private class GpuState(var blocked: String? = null) : WhisperGpuState {
+        override fun blockedReason() = blocked
+        override fun markFailed(reason: String) {
+            blocked = reason
+        }
+    }
+
+    private val engine = WhisperEngine(
+        npu = npu,
+        cpu = cpu,
+        npuChip = { chip },
+        npuInstalled = { npuInstalled },
+        cpuInstalled = { cpuInstalled },
+        npuState = state,
+        processor = { processor },
+        gpu = gpu,
+        gpuInstalled = { gpuInstalled },
+        gpuState = gpuState
+    )
 
     @Test
     fun verifiedNpu_isUsed_andRecorded() = runTest {
@@ -228,7 +250,7 @@ class WhisperEngineTest {
     fun cpuChosen_overridesAVerifiedNpu() = runTest {
         // Issue #183: compare the CPU with a working NPU on one phone.
         state.verified = true
-        onCpu = true
+        processor = WhisperProcessor.CPU
 
         val status = engine.status()
         assertEquals("cpu", status.engine)
@@ -243,7 +265,7 @@ class WhisperEngineTest {
     @Test
     fun cpuChosen_withoutTheCpuModel_isIgnored() {
         state.verified = true
-        onCpu = true
+        processor = WhisperProcessor.CPU
         cpuInstalled = false
 
         val status = engine.status()
@@ -254,7 +276,7 @@ class WhisperEngineTest {
     @Test
     fun cpuChosen_onAChipWithoutAnNpuBuild_isNotReported() {
         chip = null
-        onCpu = true
+        processor = WhisperProcessor.CPU
 
         val status = engine.status()
         assertEquals("cpu", status.engine)
@@ -264,13 +286,119 @@ class WhisperEngineTest {
     @Test
     fun cpuChosen_turnedOff_goesBackToTheVerifiedNpu_withItsStateKept() {
         state.verified = true
-        onCpu = true
+        processor = WhisperProcessor.CPU
         assertEquals("cpu", engine.status().engine)
 
-        onCpu = false
+        processor = null
 
         assertEquals("npu", engine.status().engine)
         assertTrue(state.verified)
         assertNull(state.blocked)
+    }
+
+    @Test
+    fun gpuIsUsedOnlyWhenChosen() = runTest {
+        assertEquals("cpu", engine.status().engine)
+        state.verified = true
+        assertEquals("npu", engine.status().engine)
+
+        processor = WhisperProcessor.GPU
+
+        val status = engine.status()
+        assertEquals("gpu", status.engine)
+        assertTrue(status.gpuChosen)
+        assertEquals("from gpu", engine.transcribe(file, "en").single().text)
+        assertEquals("gpu", engine.describe().engine)
+        assertEquals(0, npu.calls)
+    }
+
+    @Test
+    fun gpuChosen_onAChipWithoutAnNpuBuild_isUsed() {
+        chip = null
+        processor = WhisperProcessor.GPU
+        assertEquals("gpu", engine.status().engine)
+    }
+
+    @Test
+    fun gpuChosen_butNotDownloaded_fallsToTheDefault() {
+        processor = WhisperProcessor.GPU
+        gpuInstalled = false
+        state.verified = true
+
+        val status = engine.status()
+        assertEquals("npu", status.engine)
+        assertFalse(status.gpuInstalled)
+        assertTrue(status.gpuChosen)
+    }
+
+    @Test
+    fun gpuFailure_isRecorded_andTheSameCallRunsOnTheNextProcessor() = runTest {
+        processor = WhisperProcessor.GPU
+        gpu.failure = IllegalStateException("OpenCL unavailable")
+
+        assertEquals("from cpu", engine.transcribe(file, "en").single().text)
+        assertEquals("OpenCL unavailable", gpuState.blocked)
+        assertEquals("OpenCL unavailable", engine.status().gpuBlockedReason)
+        engine.transcribe(file, "en")
+        assertEquals(1, gpu.calls)
+        assertNull(state.blocked)
+    }
+
+    @Test
+    fun gpuFailure_fallsBackToAVerifiedNpu_beforeTheCpu() = runTest {
+        processor = WhisperProcessor.GPU
+        state.verified = true
+        gpu.failure = IllegalStateException("OpenCL unavailable")
+
+        assertEquals("from npu", engine.transcribe(file, "en").single().text)
+        assertEquals(0, cpu.calls)
+    }
+
+    @Test
+    fun gpuFailure_withNothingElse_isRethrown() = runTest {
+        processor = WhisperProcessor.GPU
+        cpuInstalled = false
+        npuInstalled = false
+        gpu.failure = IllegalStateException("OpenCL unavailable")
+
+        val ex = runCatching { engine.transcribe(file, "en") }.exceptionOrNull()
+
+        assertTrue(ex?.message.orEmpty(), ex?.message.orEmpty().contains("failed on the GPU (OpenCL unavailable)"))
+        assertNull(engine.status().engine)
+    }
+
+    @Test
+    fun gpuFailure_isNotReported_onceAnotherProcessorIsChosen() {
+        gpuState.blocked = "OpenCL unavailable"
+        processor = WhisperProcessor.CPU
+        assertNull(engine.status().gpuBlockedReason)
+    }
+
+    @Test
+    fun openDecoder_gpuFailsToDecode_retriesTheSegmentOnTheNextProcessor() {
+        processor = WhisperProcessor.GPU
+        val decoder = engine.openDecoder("en")
+        assertEquals("gpu", decoder.info.engine)
+        gpu.decodeFailure = IllegalStateException("delegate error")
+
+        assertEquals("cpu 2", decoder.decode(FloatArray(2)))
+        assertEquals("delegate error", gpuState.blocked)
+        assertEquals(1, gpu.closed)
+        decoder.close()
+        assertEquals(1, cpu.closed)
+    }
+
+    @Test
+    fun openDecoder_gpuFailsToOpen_thenTheNpuFailsToDecode_endsOnTheCpu() {
+        processor = WhisperProcessor.GPU
+        state.verified = true
+        gpu.openFailure = IllegalStateException("no GPU")
+        val decoder = engine.openDecoder("en")
+        assertEquals("npu", decoder.info.engine)
+        npu.decodeFailure = IllegalStateException("HTP error")
+
+        assertEquals("cpu 1", decoder.decode(FloatArray(1)))
+        assertEquals("no GPU", gpuState.blocked)
+        assertEquals("HTP error", state.blocked)
     }
 }
