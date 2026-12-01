@@ -11,6 +11,7 @@ const LABELS: Record<StatusCheck, string> = {
   llm: 'Language model',
   asr: 'Transcription',
   decision: 'Decision service',
+  embedding: 'Embeddings',
 };
 
 type RowState =

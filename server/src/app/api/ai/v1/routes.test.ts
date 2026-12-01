@@ -11,6 +11,8 @@ import { GET as asrModels } from './asr/models/route';
 import { GET as decisionHealth } from './decision/health/route';
 import { POST as decideBatch } from './decision/v1/systemone/batch/route';
 import { POST as decide } from './decision/v1/systemone/route';
+import { POST as embed } from './embedding/embeddings/route';
+import { GET as embeddingModels } from './embedding/models/route';
 import { POST as chat } from './llm/chat/completions/route';
 import { GET as llmModels } from './llm/models/route';
 
@@ -61,6 +63,7 @@ beforeEach(() => {
     ASR_UPSTREAM_URL: `${base}/asr/v1`,
     DECISION_UPSTREAM_URL: `${base}/laya`,
     DECISION_UPSTREAM_KEY: 'laya-key',
+    EMBEDDING_UPSTREAM_URL: `${base}/emb/v1`,
   });
 });
 
@@ -89,6 +92,12 @@ const routes = [
     path: '/laya/v1/systemone/batch',
   },
   { name: 'GET decision/health', call: (init: Init) => decisionHealth(request('/api/ai/v1/decision/health', init)), path: '/laya/health' },
+  { name: 'GET embedding/models', call: (init: Init) => embeddingModels(request('/api/ai/v1/embedding/models', init)), path: '/emb/v1/models' },
+  {
+    name: 'POST embedding/embeddings',
+    call: (init: Init) => embed(request('/api/ai/v1/embedding/embeddings', { method: 'POST', body: '{}', ...init })),
+    path: '/emb/v1/embeddings',
+  },
 ];
 
 describe('/api/ai/v1 (#93)', () => {
@@ -116,7 +125,8 @@ describe('/api/ai/v1 (#93)', () => {
   });
 
   it.each(routes)('$name is 403 for a user not given its service, and never calls upstream (#145)', async ({ call, path }) => {
-    const service = { llm: 'llm', asr: 'asr', laya: 'decision' }[path.split('/')[1]]!;
+    // The embeddings service comes with the language model (#180).
+    const service = { llm: 'llm', asr: 'asr', laya: 'decision', emb: 'llm' }[path.split('/')[1]]!;
     await noteActivity('default');
     await setServices('default', ACCESS_SERVICES.filter((s) => s !== service));
     const res = await call({});
