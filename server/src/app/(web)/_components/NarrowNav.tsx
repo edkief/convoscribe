@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { IconActivity, IconChecklist, IconMic, IconSearch, IconTrash } from './Icons';
+import { IconActivity, IconChecklist, IconMic, IconSearch, IconSparkle, IconTrash } from './Icons';
 
 /**
  * The top bar's links on narrow screens, where the sidebar's are hidden:
@@ -20,6 +20,7 @@ export function NarrowNav({ isAdmin }: { isAdmin: boolean }) {
   return (
     <>
       {link('/record', 'Record', <IconMic />)}
+      {link('/ask', 'Ask across sessions', <IconSparkle />)}
       {link('/talking-points', 'Talking points', <IconChecklist />)}
       {link('/search', 'Search', <IconSearch />)}
       {isAdmin && link('/admin/status', 'Admin', <IconActivity />, path.startsWith('/admin'))}

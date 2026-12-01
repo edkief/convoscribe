@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { askAcrossMessages, documents, llmJobs, sessionIndex, sessionText } from '@/db/schema';
 import {
   citable,
@@ -239,7 +239,8 @@ export type AskMessage = {
   role: 'user' | 'assistant';
   content: string;
   filters: AskFilters | null;
-  citations: Citation[];
+  /** `deleted` when the cited session is no longer in the library. */
+  citations: (Citation & { deleted?: true })[];
   excerptCount: number | null;
   sessionCount: number | null;
   semantic: boolean;
@@ -277,7 +278,20 @@ export async function history(owner: string): Promise<{ messages: AskMessage[]; 
       .where(and(eq(llmJobs.id, last.jobId), eq(llmJobs.owner, owner)));
     if (job) pending = { questionId: last.id, jobId: last.jobId };
   }
-  return { messages: rows.map(toMessage), pending };
+  const messages = rows.map(toMessage);
+  const cited = [...new Set(messages.flatMap((m) => m.citations.map((c) => c.syncId)))];
+  if (cited.length > 0) {
+    const live = new Set(
+      (
+        await db()
+          .select({ syncId: documents.syncId })
+          .from(documents)
+          .where(and(eq(documents.owner, owner), eq(documents.kind, 'session'), eq(documents.deleted, false), inArray(documents.syncId, cited)))
+      ).map((r) => r.syncId),
+    );
+    for (const m of messages) m.citations = m.citations.map((c) => (live.has(c.syncId) ? c : { ...c, deleted: true }));
+  }
+  return { messages, pending };
 }
 
 /** The turns before message `beforeId`, as chat history. */

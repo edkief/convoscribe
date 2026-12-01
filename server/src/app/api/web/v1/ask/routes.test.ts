@@ -102,7 +102,7 @@ describe('ask across sessions from the web app (#180)', () => {
     await events(await follow(jobId));
     const { deleteDocument, getDocumentMeta } = await import('@/lib/documents');
     await deleteDocument('default', 'session', 'move', (await getDocumentMeta('default', 'session', 'move'))!.revision, 0);
-    expect((await historyOf()).messages[1].citations).toHaveLength(1);
+    expect((await historyOf()).messages[1].citations).toEqual([{ syncId: 'move', title: 'Office move', date: '2025-10-09', line: 1, atMs: 4000, deleted: true }]);
   });
 
   it('applies the language, date, speaker and tag filters', async () => {
