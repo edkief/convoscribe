@@ -109,6 +109,16 @@ const schema = z
     // Whether the web app's talking-point check uses the decision service rather than the
     // language model (#136). Off: laya ticked points before they came up on real recordings.
     DECISION_FOR_TALKING_POINTS: z.preprocess(blankToUndefined, z.enum(['on', 'off']).default('off')),
+    // An embeddings service (#180), OpenAI-compatible (POST /embeddings), serving
+    // EmbeddingGemma, so ask across sessions in the web app matches by meaning as
+    // well as words. Vectors are cut to 256 values with the app's query and passage
+    // prompts. EMBEDDING_MODEL_ID names them: devices' vectors are used only when
+    // theirs is the same, so set it to the app's id only once the service's vectors
+    // are shown to agree with the app's (see the README).
+    EMBEDDING_UPSTREAM_URL: z.preprocess(blankToUndefined, httpUrl.optional()),
+    EMBEDDING_UPSTREAM_KEY: z.preprocess(blankToUndefined, z.string().optional()),
+    EMBEDDING_MODEL: z.preprocess(blankToUndefined, z.string().optional()),
+    EMBEDDING_MODEL_ID: z.preprocess(blankToUndefined, z.string().max(200).optional()),
     // The services of a user an admin has not given any (#145); every service when unset.
     DEFAULT_USER_SERVICES: z.preprocess(blankToUndefined, serviceList.default([...ACCESS_SERVICES])),
   })
@@ -125,7 +135,10 @@ const schema = z
     if (env.LLM_LOW_REASONING && !env.LLM_UPSTREAM_URL) {
       ctx.addIssue({ code: 'custom', path: ['LLM_LOW_REASONING'], message: 'needs LLM_UPSTREAM_URL' });
     }
-    for (const service of ['LLM', 'ASR', 'DECISION'] as const) {
+    if (env.EMBEDDING_MODEL_ID && !env.EMBEDDING_UPSTREAM_URL) {
+      ctx.addIssue({ code: 'custom', path: ['EMBEDDING_MODEL_ID'], message: 'needs EMBEDDING_UPSTREAM_URL' });
+    }
+    for (const service of ['LLM', 'ASR', 'DECISION', 'EMBEDDING'] as const) {
       if (env[`${service}_UPSTREAM_URL`]) continue;
       for (const name of [`${service}_UPSTREAM_KEY`, `${service}_MODEL`] as const) {
         if (env[name] !== undefined) {

@@ -18,17 +18,19 @@ describe('NarrowNav (#110)', () => {
     path = '/';
   });
 
-  it('links to talking points, search and the trash, and admin pages only for admins', () => {
-    expect(links(false)).toEqual(['Record', 'Talking points', 'Search', 'Trash']);
-    expect(links(true)).toEqual(['Record', 'Talking points', 'Search', 'Admin', 'Trash']);
+  it('links to asking across sessions (#180), talking points, search and the trash, and admin pages only for admins', () => {
+    expect(links(false)).toEqual(['Record', 'Ask across sessions', 'Talking points', 'Search', 'Trash']);
+    expect(links(true)).toEqual(['Record', 'Ask across sessions', 'Talking points', 'Search', 'Admin', 'Trash']);
   });
 
   it('marks the current page', () => {
     path = '/talking-points';
-    expect(links(true)).toEqual(['Record', 'Talking points*', 'Search', 'Admin', 'Trash']);
+    expect(links(true)).toEqual(['Record', 'Ask across sessions', 'Talking points*', 'Search', 'Admin', 'Trash']);
     path = '/admin/users';
-    expect(links(true)).toEqual(['Record', 'Talking points', 'Search', 'Admin*', 'Trash']);
+    expect(links(true)).toEqual(['Record', 'Ask across sessions', 'Talking points', 'Search', 'Admin*', 'Trash']);
+    path = '/ask';
+    expect(links(false)).toEqual(['Record', 'Ask across sessions*', 'Talking points', 'Search', 'Trash']);
     path = '/record';
-    expect(links(false)).toEqual(['Record*', 'Talking points', 'Search', 'Trash']);
+    expect(links(false)).toEqual(['Record*', 'Ask across sessions', 'Talking points', 'Search', 'Trash']);
   });
 });

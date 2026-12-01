@@ -284,6 +284,87 @@ asks you to reload. Your question stays in the field. *Clear* removes every
 question and answer of the session, but not its summary. A device keeps the
 removal when it merges, as it does for one made in the app.
 
+### Asking across sessions
+
+*Ask* in the sidebar (#180) asks a question about all your conversations, as
+the app's *Ask across sessions* does, when the server offers you a language
+model. Narrow it with the filters: a language, a period (*Last 7 days*,
+*Last 30 days*, *This year*), a speaker, or a tag. The answer draws on the
+parts of any session most relevant to the question and cites each one: a
+chip under the answer names the session, its day and the moment, and opens
+the session at that line. A cited session deleted since shows as *Session
+deleted*. Under each answer, *Based on N excerpts from M sessions* says how
+much it drew on.
+
+The excerpts are picked as on a device, with the same prompt: the sessions
+with the most lines sharing a word with the question (and with the question
+before it, for a follow-up), at most 20, or the newest five when none does.
+Each is cut into chunks, its summary first, and the chunks are ranked by
+matching words (BM25). No session takes more than 40% of
+`LLM_MAX_TRANSCRIPT_CHARS`. The app and the server read the same test cases
+(`src/lib/cross-session.cases.json`), so both pick the same excerpts and read
+the same citations. Citations are read in the form the prompt asks
+for, `(title, date, mm:ss)`, and in the heading's own form, which models
+often copy, `(title — date (language), mm:ss, mm:ss)`: each time cited
+becomes a chip.
+
+With an embeddings service (*Embeddings* below), meaning counts as well as
+words: sessions close to the question in meaning become candidates even when
+they share no word with it, and chunks are ranked by fusing both rankings, as
+in the app. Such an answer says *matched by meaning*, and how many sessions
+had no vectors yet and took part by words only. Without the service, or when
+it fails, the answer comes from words alone.
+
+The answer is written by a server job (#179): leave the page, close the tab,
+or lose the connection, and the answer is still written and saved. Coming
+back shows it, or follows it while it is still being written. *Stop* ends
+it; the question stays, and *Ask again* asks it again. Your questions and
+answers are kept on the server, per user, and are not synced to the app,
+which keeps its own. *Clear history* removes them all.
+
+#### Embeddings
+
+An optional embeddings service (`EMBEDDING_UPSTREAM_URL`) lets questions
+match by meaning. It must serve **EmbeddingGemma 300m** behind an
+OpenAI-compatible `POST /embeddings`, for example llama.cpp's `llama-server
+--embeddings` with an EmbeddingGemma GGUF. The server asks it as the app asks
+its own copy of the model: questions with the prompt `task: search result |
+query: `, passages with `title: none | text: `. It keeps the first 256 values
+of each vector and makes it unit length.
+
+The server keeps its own passage vectors (`passage_vectors`, with a
+`passage_index_state` row per session), derived from the sessions as search
+text is. A session is cut into the passages the app cuts: its summary, then
+transcript passages of about 1200 characters. One background loop embeds
+every session that has no vectors yet, newest first, at start-up and then
+after each push. It skips a session whose text has not changed, waits while
+a session is still recording, and backs off while the service is down,
+logging lines that start `semantic index:`. The first run embeds every
+session once: about one call per 16 passages, a passage being about a
+minute of conversation. A session sent to the trash loses its vectors, and a
+restore embeds it again.
+
+Phones that have EmbeddingGemma installed push their own vectors (`vectors`
+documents). The server uses them instead of embedding a session itself, but
+only when they were made by the model `EMBEDDING_MODEL_ID` names, from the
+same text. By default that id is `server:<EMBEDDING_MODEL>/256`, which no
+phone uses, so the server embeds everything itself. That is always correct,
+just more work. Set it to the app's id, `text-embeddinggemma-300m-q4/256`,
+only once the service's vectors are shown to agree with the app's. A
+different build of the model (another quantisation or runtime) can give
+vectors different enough to rank passages differently. To check, run the
+live comparison against a server holding sessions a phone has indexed. It
+fails unless the vectors agree closely (mean cosine 0.95 or more, and 80% of
+each passage's five nearest neighbours the same):
+
+```sh
+AGREEMENT_SYNC_URL=https://<sync server> AGREEMENT_SYNC_KEY=<sync key> \
+AGREEMENT_EMBEDDING_URL=http://<embeddings service>/v1 [AGREEMENT_EMBEDDING_MODEL=<model>] \
+  pnpm vitest run src/lib/semantic/agreement.test.ts
+```
+
+Changing `EMBEDDING_MODEL` or `EMBEDDING_MODEL_ID` embeds every session again.
+
 ### Titles, talking points and mark notes
 
 When the server offers a language model (#119), three smaller actions run as
@@ -330,7 +411,8 @@ bytes and times, and never another user's titles, transcripts or audio.
   their quota, and the services they may use (#145, see *Services per
   user*).
 - **Status** (`/admin/status`): whether Postgres and S3 can be reached, and
-  (#145) the language model, transcription and decision service, each with
+  (#145) the language model, transcription, decision service and
+  embeddings service (#180), each with
   its model or *Not configured*, and authz-proxy in that mode. Each
   upstream is asked a cheap question (`GET /models`, the decision service's
   `/health`, authz-proxy's `/.well-known/jwks.json`) with its key, every
@@ -376,7 +458,8 @@ A service a user isn't given:
 
 - answers `403 {"error":"service_not_allowed","service":"<id>"}` on its
   routes, `sync` for `/api/sync/v1/*` and the web app's library routes, and
-  `llm`, `asr` or `decision` for `/api/ai/v1/<id>/*`. A wrong key is still
+  `llm`, `asr` or `decision` for `/api/ai/v1/<id>/*` (`llm` for the
+  embeddings service, which comes with the model). A wrong key is still
   `401` first. `GET /api/sync/v1/config` and `whoami` answer every user;
 - is left out of the user's `GET /api/sync/v1/config`, so the app doesn't
   offer it;
@@ -443,7 +526,7 @@ key as the API key.
 
 | Endpoint | Passed to the upstream as |
 |---|---|
-| `GET /api/sync/v1/config` | Not passed on. `200 {"llm": {"model", "jobs": true} \| null, "transcription": {"model"} \| null, "decision": {"model"} \| null}`: what this server offers the caller, `model` being `LLM_MODEL`, `ASR_MODEL` or `DECISION_MODEL` (null when not set), and `jobs` that the language model also runs jobs (#179, below); a service the caller wasn't given is null (#145), and the route answers users without sync too. It never names an upstream address or key. An older server answers `404`, meaning it offers nothing |
+| `GET /api/sync/v1/config` | Not passed on. `200 {"llm": {"model", "jobs": true} \| null, "transcription": {"model"} \| null, "decision": {"model"} \| null, "embedding": {"model", "modelId"} \| null}`: what this server offers the caller, `model` being `LLM_MODEL`, `ASR_MODEL`, `DECISION_MODEL` or `EMBEDDING_MODEL` (null when not set), `jobs` that the language model also runs jobs (#179, below), and `modelId` the id the server's vectors carry, as `vectors` documents name theirs (#180). The embeddings service comes with the language model; a service the caller wasn't given is null (#145), and the route answers users without sync too. It never names an upstream address or key. An older server answers `404`, meaning it offers nothing |
 | `GET /api/ai/v1/llm/models` | `GET <LLM_UPSTREAM_URL>/models` |
 | `POST /api/ai/v1/llm/chat/completions` | `POST <LLM_UPSTREAM_URL>/chat/completions` |
 | `GET /api/ai/v1/asr/models` | `GET <ASR_UPSTREAM_URL>/models` |
@@ -451,6 +534,8 @@ key as the API key.
 | `POST /api/ai/v1/decision/v1/systemone` | `POST <DECISION_UPSTREAM_URL>/v1/systemone` |
 | `POST /api/ai/v1/decision/v1/systemone/batch` | `POST <DECISION_UPSTREAM_URL>/v1/systemone/batch` |
 | `GET /api/ai/v1/decision/health` | `GET <DECISION_UPSTREAM_URL>/health` |
+| `GET /api/ai/v1/embedding/models` | `GET <EMBEDDING_UPSTREAM_URL>/models` |
+| `POST /api/ai/v1/embedding/embeddings` | `POST <EMBEDDING_UPSTREAM_URL>/embeddings` |
 
 A **decision service** (#101), a laya-serve (0.4.22 or later, for the batch
 endpoint), is offered the same way when `DECISION_UPSTREAM_URL` is set: the
@@ -544,6 +629,11 @@ actions the model they use; without it, `403 service_not_allowed`.
 | `POST /api/web/v1/sessions/<syncId>/title` | JSON `{"baseRevision": n}` (#119) | NDJSON: `{"done":true,"revision","title"}` once the title is saved (the same revision if it didn't change), or `{"error"}` (`conflict`, `empty_reply`, `upstream_*`). Before it starts, a JSON error: `404 not_offered` without a language model, `409 conflict`, `422 newer_schema` or `empty_transcript` (no summary and no transcript) |
 | `POST /api/web/v1/sessions/<syncId>/points` | JSON `{"baseRevision": n}` (#119) | NDJSON: `{"step":{"part","parts"}}` before each part of a long transcript, then `{"done":true,"revision","ticked"}` (the same revision for none) or `{"error"}` (`conflict`, `unreadable_reply`, `upstream_*`). Before it starts, a JSON error: `404 not_offered`, `409 conflict`, `422 newer_schema`, `no_open_points` or `empty_transcript` |
 | `POST /api/web/v1/sessions/<syncId>/mark-notes` | JSON `{"baseRevision": n}` (#119) | NDJSON: `{"progress":{"done","total"}}` as each note is written, then `{"done":true,"revision","written"}` once all are saved, or `{"error"}` (`conflict`, `empty_reply` when every note came back blank, `upstream_*`). Before it starts, a JSON error: `404 not_offered`, `409 conflict`, `422 newer_schema`, `no_marks` or `empty_transcript` |
+| `GET /api/web/v1/ask` | | `200 {"messages":[{"id","role","content","filters","citations","excerptCount","sessionCount","semantic","unindexed","createdAt"}], "pending"}`: your questions across sessions and their answers (#180), oldest first. A citation is `{"syncId","title","date","line","atMs"}`, with `"deleted": true` once its session is gone. `pending` is `{"questionId","jobId"}` while the last question has no answer and its job is known (it may have failed: following it says so) |
+| `POST /api/web/v1/ask` | JSON `{"question", "filters": {"language","range","speaker","tag"}, "zone"}`, the question up to 4000 characters, `range` one of `any`, `week`, `month`, `year`, and `zone` the browser's time zone for dates; or `{"retry": true, "zone"}` to ask the last question again | `202 {"questionId","jobId"}`: the question is saved and a language-model job answers it, saving the answer with its citations when done. `400 invalid_body`, `404 not_offered` without a language model, `409 busy` while the last question is being answered, `409 nothing_to_retry` |
+| `GET /api/web/v1/ask/jobs/<jobId>?from=<n>` | | NDJSON as `GET /api/ai/v1/jobs/<id>`; the errors add `no_sessions`, when no session passes the filters |
+| `DELETE /api/web/v1/ask/jobs/<jobId>` | | `204`: stops answering; the question stays |
+| `DELETE /api/web/v1/ask` | | `204`: forgets every question and answer, stopping one being answered |
 | `GET /api/web/v1/talking-points` | | `200 {"lists":[{"syncId","revision","name","points","createdAt","changedAt"}]}`, by name, from Postgres |
 | `POST /api/web/v1/talking-points` | JSON `{"name", "points": [...]}` | `201 {"syncId","revision"}`: a new list, as a device would push it. `400 invalid_body` for a blank name or more than 200 points |
 | `PUT /api/web/v1/talking-points/<syncId>` | JSON `{"baseRevision": n, "name", "points": [...]}` | `200 {"syncId","revision"}`, the same revision if nothing changed. Fields this server doesn't know are kept. `409 conflict` if it changed since that revision, `422 newer_schema` for a list from a newer app, `404` if unknown or deleted |
@@ -768,6 +858,8 @@ exits with the list of problems if any is missing or invalid.
 | `ASR_UPSTREAM_URL`, `ASR_UPSTREAM_KEY`, `ASR_MODEL` | no | The same for an OpenAI-compatible transcription server, e.g. `http://parakeet-asr.asr:8000/v1`. A key or model without its URL is refused at startup. |
 | `DECISION_UPSTREAM_URL`, `DECISION_UPSTREAM_KEY`, `DECISION_MODEL` | no | A laya decision service for talking-point checks (#101), e.g. `http://laya.llama:8080`: the base `/v1/systemone` hangs off, laya-serve 0.4.22 or later. `DECISION_MODEL` is the laya model (`english` or `multilingual`); blank lets laya pick by language. Offered to devices, and used by the web app's *Check points* when `DECISION_FOR_TALKING_POINTS` is on. A key or model without its URL is refused at startup. |
 | `DECISION_FOR_TALKING_POINTS` | no | `on` or `off` (default `off`, #136): whether the web app's *Check points* uses the decision service rather than the language model. Experimental: on a real recording, laya as shipped ticked most points before they came up. Devices choose for themselves in Settings, also off by default. |
+| `EMBEDDING_UPSTREAM_URL`, `EMBEDDING_UPSTREAM_KEY`, `EMBEDDING_MODEL` | no | An embeddings service serving EmbeddingGemma 300m (#180), e.g. `http://embeddinggemma.llama:8080/v1`: the base `/embeddings` hangs off. With it, asking across sessions in the web app matches by meaning as well as words, and every session is embedded in the background; see *Embeddings*. Offered to devices with the language model. A key or model without its URL is refused at startup. |
+| `EMBEDDING_MODEL_ID` | no | The id the server's vectors are stored under, which decides whether devices' vectors are used (#180). Default `server:<EMBEDDING_MODEL>/256`: never. Set it to `text-embeddinggemma-300m-q4/256` only once the service is shown to agree with the app; see *Embeddings*. Needs `EMBEDDING_UPSTREAM_URL`. |
 | `DEFAULT_USER_SERVICES` | no | The services of a user an admin hasn't chosen any for (#145): a comma-separated list of `sync`, `llm`, `asr` and `decision`, or `none`. Blank gives every service. An unknown name is refused at startup. See *Services per user*. |
 | `CLEANUP` | no | The daily storage clean-up: `on` (default), `dry-run` (report only) or `off`. An admin's *Run clean-up* is not affected. See *Trash and clean-up*. |
 | `PORT` | no | Default `3000`. |

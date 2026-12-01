@@ -3,11 +3,11 @@
 import Form from 'next/form';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { IconActivity, IconChecklist, IconLibrary, IconMic, IconSearch, IconTag, IconTrash, IconUsers } from './Icons';
+import { IconActivity, IconChecklist, IconLibrary, IconMic, IconSearch, IconSparkle, IconTag, IconTrash, IconUsers } from './Icons';
 
 type Props = { total: number; tags: { tag: string; count: number }[]; trash: number; isAdmin: boolean };
 
-/** The sidebar's links (#80), recording (#164), talking-point lists (#104), the trash (#81) and for admins their pages (#82), the current one highlighted. */
+/** The sidebar's links (#80), recording (#164), talking-point lists (#104), asking across sessions (#180), the trash (#81) and for admins their pages (#82), the current one highlighted. */
 export function SidebarNav({ total, tags, trash, isAdmin }: Props) {
   const path = usePathname();
   const current = useSearchParams().get('tag');
@@ -28,6 +28,10 @@ export function SidebarNav({ total, tags, trash, isAdmin }: Props) {
       <Link href="/record" className="side-link" aria-current={path === '/record' ? 'page' : undefined}>
         <IconMic />
         <span>Record</span>
+      </Link>
+      <Link href="/ask" className="side-link" aria-current={path === '/ask' ? 'page' : undefined}>
+        <IconSparkle />
+        <span>Ask</span>
       </Link>
       <Link href="/talking-points" className="side-link" aria-current={path === '/talking-points' ? 'page' : undefined}>
         <IconChecklist />

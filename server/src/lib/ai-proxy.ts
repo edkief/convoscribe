@@ -4,18 +4,19 @@ import { HttpError } from './http';
 
 /**
  * The upstreams the server offers its users (#93): a language model and a
- * transcription server, each an OpenAI-compatible API, and a laya decision
- * service (#101), all set in the environment. Callers reach them only
+ * transcription server, each an OpenAI-compatible API, a laya decision
+ * service (#101) and an embeddings service (#180), all set in the environment. Callers reach them only
  * through the fixed routes under /api/ai/v1; nothing a caller sends picks
  * the upstream or its path.
  */
-export type Service = 'llm' | 'asr' | 'decision';
+export type Service = 'llm' | 'asr' | 'decision' | 'embedding';
 
 /** The paths a caller may reach on each upstream. */
 export type UpstreamPath = {
   llm: '/models' | '/chat/completions';
   asr: '/models' | '/audio/transcriptions';
   decision: '/v1/systemone' | '/v1/systemone/batch' | '/health';
+  embedding: '/models' | '/embeddings';
 };
 
 export type Upstream = { url: string; key?: string; model?: string };
@@ -27,6 +28,7 @@ export function upstreamOf(service: Service): Upstream | null {
     llm: [config.LLM_UPSTREAM_URL, config.LLM_UPSTREAM_KEY, config.LLM_MODEL],
     asr: [config.ASR_UPSTREAM_URL, config.ASR_UPSTREAM_KEY, config.ASR_MODEL],
     decision: [config.DECISION_UPSTREAM_URL, config.DECISION_UPSTREAM_KEY, config.DECISION_MODEL],
+    embedding: [config.EMBEDDING_UPSTREAM_URL, config.EMBEDDING_UPSTREAM_KEY, config.EMBEDDING_MODEL],
   }[service];
   return url ? { url, key, model } : null;
 }

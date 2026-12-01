@@ -28,6 +28,10 @@ export function stubServerEnv(overrides: Record<string, string> = {}) {
     DECISION_UPSTREAM_KEY: '',
     DECISION_MODEL: '',
     DECISION_FOR_TALKING_POINTS: '',
+    EMBEDDING_UPSTREAM_URL: '',
+    EMBEDDING_UPSTREAM_KEY: '',
+    EMBEDDING_MODEL: '',
+    EMBEDDING_MODEL_ID: '',
     DEFAULT_USER_SERVICES: '',
     ...overrides,
   };

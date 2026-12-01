@@ -51,7 +51,7 @@ export function questionFromExcerptsMessages(excerpts: Excerpts, history: LlmMes
 }
 
 /** `system`, the recent user and assistant turns of `history`, then the trimmed question. */
-function qa(system: string, history: LlmMessage[], question: string): LlmMessage[] {
+export function qa(system: string, history: LlmMessage[], question: string): LlmMessage[] {
   const recent = history.filter((m) => m.role === 'user' || m.role === 'assistant').slice(-HISTORY_WINDOW);
   return [{ role: 'system', content: system }, ...recent, { role: 'user', content: question.trim() }];
 }
@@ -105,8 +105,29 @@ export function scores(chunks: TranscriptChunk[], query: string): number[] {
  * conversation are taken, so the answer still sees all of it in outline.
  */
 export function selectExcerpts(chunks: TranscriptChunk[], query: string, maxChars: number): Excerpts {
+  return selectChunks(chunks, query, maxChars);
+}
+
+/** A chunk of one of several sessions ranked together (#180): `session` tells them apart. */
+export type SessionChunk = TranscriptChunk & { session?: string };
+
+/**
+ * [selectExcerpts] over chunks that may hold several sessions (the app's
+ * `ChunkRetriever.select` in full, #180), each session's in time order and one
+ * after the other: neighbours are then only taken within a session, and no
+ * session gets more than `perSessionMaxChars` of the budget. `rankScores`,
+ * one per chunk, replace the BM25 scores when given, as when word and
+ * meaning rankings are fused; a chunk scoring 0 then counts as not matching.
+ */
+export function selectChunks<C extends SessionChunk>(
+  chunks: C[],
+  query: string,
+  maxChars: number,
+  perSessionMaxChars = maxChars,
+  rankScores?: number[],
+): { chunks: C[]; coveredMs: number; totalMs: number } {
   if (chunks.length === 0) return { chunks: [], coveredMs: 0, totalMs: 0 };
-  const score = scores(chunks, query);
+  const score = rankScores ?? scores(chunks, query);
   const ranked = chunks.map((_, i) => i).filter((i) => score[i] > 0).sort((a, b) => score[b] - score[a] || a - b);
   let order: number[];
   if (ranked.length === 0) {
@@ -115,17 +136,21 @@ export function selectExcerpts(chunks: TranscriptChunk[], query: string, maxChar
     // Chunks that only share a common word score far below a real match; a strong match's neighbours are worth more.
     const strong = ranked.filter((i) => score[i] >= score[ranked[0]] * STRONG_SHARE);
     const weak = ranked.filter((i) => score[i] < score[ranked[0]] * STRONG_SHARE);
-    const neighbours = strong.flatMap((i) => [i - 1, i + 1].filter((j) => j >= 0 && j < chunks.length));
+    const neighbours = strong.flatMap((i) => [i - 1, i + 1].filter((j) => j >= 0 && j < chunks.length && chunks[j].session === chunks[i].session));
     order = [...strong, ...neighbours, ...weak];
   }
   const picked = new Set<number>();
   let used = 0;
+  const usedBySession = new Map<string | undefined, number>();
   for (const index of order) {
     if (picked.has(index)) continue;
-    const cost = chunks[index].text.length + SEPARATOR_CHARS;
-    if (used + cost > maxChars) continue;
+    const chunk = chunks[index];
+    const cost = chunk.text.length + SEPARATOR_CHARS;
+    const sessionUsed = usedBySession.get(chunk.session) ?? 0;
+    if (used + cost > maxChars || sessionUsed + cost > perSessionMaxChars) continue;
     picked.add(index);
     used += cost;
+    usedBySession.set(chunk.session, sessionUsed + cost);
   }
   const selected = [...picked].sort((a, b) => a - b).map((i) => chunks[i]);
   return { chunks: selected, coveredMs: covered(selected), totalMs: chunks[chunks.length - 1].endMs };
@@ -139,11 +164,16 @@ function spread(chunks: TranscriptChunk[], maxChars: number): number[] {
   return Array.from({ length: count }, (_, i) => Math.min(Math.floor(i * step + step / 2), chunks.length - 1));
 }
 
-/** The length of the union of the chunks' time spans; they are in time order. */
-function covered(chunks: TranscriptChunk[]): number {
+/** The length of the union of the chunks' time spans, summed over sessions; within one they are in time order. */
+function covered(chunks: SessionChunk[]): number {
   let total = 0;
   let reached = -Infinity;
+  let session: string | undefined | null = null;
   for (const chunk of chunks) {
+    if (chunk.session !== session) {
+      session = chunk.session;
+      reached = -Infinity;
+    }
     const from = Math.max(chunk.startMs, reached);
     if (chunk.endMs > from) total += chunk.endMs - from;
     reached = Math.max(reached, chunk.endMs);

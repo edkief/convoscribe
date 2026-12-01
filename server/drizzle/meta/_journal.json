@@ -64,6 +64,20 @@
       "when": 1796104288984,
       "tag": "0008_llm_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796107690440,
+      "tag": "0009_ask_across",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796108546340,
+      "tag": "0010_passage_vectors",
+      "breakpoints": true
     }
   ]
 }

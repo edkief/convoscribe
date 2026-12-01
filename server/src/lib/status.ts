@@ -47,9 +47,9 @@ async function probe(url: string, key?: string): Promise<void> {
 }
 
 /** Where each upstream is asked whether it is up: a cheap GET it already serves (#145). */
-const PROBE_PATH: Record<Service, string> = { llm: '/models', asr: '/models', decision: '/health' };
+const PROBE_PATH: Record<Service, string> = { llm: '/models', asr: '/models', decision: '/health', embedding: '/models' };
 
-const UPSTREAM_NAME: Record<Service, string> = { llm: 'language model', asr: 'transcription', decision: 'decision service' };
+const UPSTREAM_NAME: Record<Service, string> = { llm: 'language model', asr: 'transcription', decision: 'decision service', embedding: 'embeddings' };
 
 /** An upstream the server is set up with: whether it answered, and the model it is set to use. */
 export type UpstreamReachability = Reachability & { model: string | null };
@@ -70,7 +70,7 @@ export async function checkAuthzProxy(): Promise<Reachability | null> {
 }
 
 /** Each dependency the status page asks after, by the name its row fetches it with. */
-export const STATUS_CHECKS = ['postgres', 's3', 'authz-proxy', 'llm', 'asr', 'decision'] as const;
+export const STATUS_CHECKS = ['postgres', 's3', 'authz-proxy', 'llm', 'asr', 'decision', 'embedding'] as const;
 export type StatusCheck = (typeof STATUS_CHECKS)[number];
 
 export const isStatusCheck = (name: string): name is StatusCheck => (STATUS_CHECKS as readonly string[]).includes(name);
@@ -108,6 +108,7 @@ export function checkSetup(): CheckSetup[] {
     upstream('llm'),
     upstream('asr'),
     upstream('decision'),
+    upstream('embedding'),
   ];
 }
 
@@ -161,19 +162,21 @@ export type ServerStatus = {
   llm: UpstreamReachability | null;
   asr: UpstreamReachability | null;
   decision: UpstreamReachability | null;
+  embedding: UpstreamReachability | null;
   storage: StorageBreakdown | null;
 };
 
 /** Check every dependency at once, and add the storage figures when Postgres can give them. */
 export async function serverStatus(): Promise<ServerStatus> {
-  const [postgres, s3, authzProxy, llm, asr, decision] = await Promise.all([
+  const [postgres, s3, authzProxy, llm, asr, decision, embedding] = await Promise.all([
     checkPostgres(),
     checkStore(),
     checkAuthzProxy(),
     checkUpstream('llm'),
     checkUpstream('asr'),
     checkUpstream('decision'),
+    checkUpstream('embedding'),
   ]);
   const storage = postgres.ok ? await storageBreakdown().catch(() => null) : null;
-  return { postgres, s3, authzProxy, llm, asr, decision, storage };
+  return { postgres, s3, authzProxy, llm, asr, decision, embedding, storage };
 }

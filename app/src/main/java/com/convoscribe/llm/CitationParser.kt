@@ -47,14 +47,23 @@ data class CitableLine(val id: Long, val startMs: Long)
 object CitationParser {
 
     /**
-     * `(title, yyyy-MM-dd, [h:]mm:ss)`; the title may hold commas, and
-     * the time may be in brackets as the excerpt lines write it.
+     * `(title, yyyy-MM-dd, [h:]mm:ss)` as the prompt asks, and the
+     * heading's own form, which models copy (issue #180):
+     * `(title — yyyy-MM-dd (lang), mm:ss)`. The title may hold commas;
+     * the date may be followed by the language in brackets; and there
+     * may be several times, each in square brackets or not, as the
+     * excerpt lines write them. The sync server's port reads the same
+     * (`server/src/lib/cross-session.ts`).
      */
     private val CITATION = Regex(
-        "\\(([^()]+?),\\s*(\\d{4}-\\d{2}-\\d{2}),\\s*\\[?((?:\\d{1,2}:)?\\d{1,2}:\\d{2})]?\\s*\\)"
+        "\\(([^()]+?)\\s*(?:,|[—–]|\\s-)\\s*(\\d{4}-\\d{2}-\\d{2})(?:\\s*\\([^()]{1,20}\\))?\\s*,\\s*" +
+            "((?:\\[?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}]?\\s*,\\s*)*\\[?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}]?)\\s*\\)"
     )
 
-    /** The citations in [answer], in the order first cited, without repeats. */
+    /** One time in a citation's list of times. */
+    private val CITED_TIME = Regex("(?:\\d{1,2}:)?\\d{1,2}:\\d{2}")
+
+    /** The citations in [answer], one per cited time, in the order first cited, without repeats. */
     fun parse(answer: String, excerpts: CrossExcerpts): List<Citation> = parse(answer, citable(excerpts))
 
     /**
@@ -63,17 +72,19 @@ object CitationParser {
      * (issue #179).
      */
     fun parse(answer: String, sessions: List<CitableSession>): List<Citation> =
-        CITATION.findAll(answer).mapNotNull { match ->
-            val (title, date, time) = match.destructured
-            val session = session(sessions, title, date) ?: return@mapNotNull null
-            val line = line(session, seconds(time))
-            Citation(
-                sessionId = session.sessionId,
-                title = session.title,
-                date = session.date,
-                segmentId = line?.id,
-                atMs = line?.startMs
-            )
+        CITATION.findAll(answer).flatMap { match ->
+            val (title, date, times) = match.destructured
+            val session = session(sessions, title, date) ?: return@flatMap emptySequence()
+            CITED_TIME.findAll(times).map { time ->
+                val line = line(session, seconds(time.value))
+                Citation(
+                    sessionId = session.sessionId,
+                    title = session.title,
+                    date = session.date,
+                    segmentId = line?.id,
+                    atMs = line?.startMs
+                )
+            }
         }.distinct().toList()
 
     /** What [parse] needs of [excerpts]: each session, and the transcript lines sent of it in time order. */

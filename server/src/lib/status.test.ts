@@ -213,6 +213,7 @@ describe('upstreams on the status page (#145)', () => {
       { name: 'llm', configured: true, model: 'muse' },
       { name: 'asr', configured: true, model: 'parakeet' },
       { name: 'decision', configured: false, model: null },
+      { name: 'embedding', configured: false, model: null },
     ]);
     expect(seen).toEqual([]);
   });
