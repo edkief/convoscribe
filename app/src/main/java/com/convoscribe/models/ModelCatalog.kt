@@ -505,12 +505,12 @@ object ModelCatalog {
      */
     private const val WHISPER_GPU_BASE =
         "https://huggingface.co/edkief/whisper-large-v3-turbo-litert/resolve/" +
-            "f68ae1038e9b9ed31188ad58e88f8e04aac9d085/"
+            "27e9dadb5a2032044e76c445155764b58ef43f44/"
 
     /**
      * Whisper Large-v3-Turbo converted for LiteRT (issue #184,
      * experimental): fp16 weights, fixed shapes, the same interface as
-     * the NPU build, about 1.7 GB. Run on the GPU by
+     * the NPU build, about 1.6 GB. Run on the GPU by
      * [com.convoscribe.engine.litert.LiteRtWhisperRecognizer], so one
      * build serves every chip. MIT licence (OpenAI).
      */
@@ -525,7 +525,7 @@ object ModelCatalog {
             ModelFile("metadata.json", WHISPER_GPU_BASE + "metadata.json", WHISPER_GPU_METADATA_BYTES)
         )
     )
-    private const val WHISPER_GPU_ENCODER_BYTES = 1_410_710_768L
+    private const val WHISPER_GPU_ENCODER_BYTES = 1_305_410_080L
     private const val WHISPER_GPU_DECODER_BYTES = 317_854_528L
     private const val WHISPER_GPU_METADATA_BYTES = 1_323L
 
