@@ -4,6 +4,8 @@ import com.convoscribe.data.SearchText
 import com.convoscribe.data.TranscriptLine
 import com.convoscribe.llm.embedding.ScoredPassage
 import com.convoscribe.llm.embedding.SemanticMatches
+import com.convoscribe.llm.embedding.SemanticPassage
+import com.convoscribe.llm.embedding.SemanticPassages
 import com.convoscribe.llm.embedding.SemanticRanking
 import java.io.File
 import java.time.ZoneOffset
@@ -216,6 +218,37 @@ class CrossSessionCasesTest {
                 case.getValue("expected").jsonArray.map { it.jsonPrimitive.content },
                 SearchText.questionTerms(case.str("question"))
             )
+        }
+    }
+
+    @Test
+    fun passages() {
+        for (case in group("passages")) {
+            val lines = case.getValue("lines").jsonArray.mapIndexed { i, element ->
+                val line = element.jsonObject
+                TranscriptLine(
+                    startMs = line.getValue("startMs").jsonPrimitive.long,
+                    speaker = line.strOrNull("speaker"),
+                    text = line.str("text"),
+                    id = i.toLong(),
+                    endMs = line.getValue("endMs").jsonPrimitive.long
+                )
+            }
+            val passages = SemanticPassages.of(lines, case.strOrNull("summary"))
+            val expected = case.getValue("expected").jsonObject
+            assertEquals(
+                case.str("name"),
+                expected.getValue("passages").jsonArray.map {
+                    val p = it.jsonObject
+                    SemanticPassage(
+                        p.getValue("firstLine").jsonPrimitive.int,
+                        p.getValue("lastLine").jsonPrimitive.int,
+                        p.str("text")
+                    )
+                },
+                passages
+            )
+            assertEquals(case.str("name"), expected.str("hash"), SemanticPassages.hash(passages))
         }
     }
 }

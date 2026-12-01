@@ -292,9 +292,57 @@ export const askAcrossMessages = pgTable(
     sessionCount: integer('session_count'),
     /** An answer ranked by meaning as well as words. */
     semantic: boolean('semantic').notNull().default(false),
+    /** Sessions passing an answer's filters that had no vectors yet, so took part by words only. */
+    unindexed: integer('unindexed'),
     /** The job answering a question, or that wrote an answer. */
     jobId: text('job_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('ask_across_messages_owner').on(t.owner, t.id)],
+);
+
+/** Raw bytes, as Buffers. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+});
+
+/**
+ * Each passage of a session embedded for meaning (#180): its lines (an index
+ * among every line in time order; -1 for the summary), and its vector,
+ * little-endian float32 as the app stores them. Derived from the session and
+ * rebuilt as it changes; adopted from a device's `vectors` document when it
+ * was made by the same model from the same text.
+ */
+export const passageVectors = pgTable(
+  'passage_vectors',
+  {
+    owner: text('owner').notNull(),
+    syncId: text('sync_id').notNull(),
+    position: integer('position').notNull(),
+    firstLine: integer('first_line').notNull(),
+    lastLine: integer('last_line').notNull(),
+    modelId: text('model_id').notNull(),
+    vector: bytea('vector').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.owner, t.syncId, t.position] }), index('passage_vectors_owner_model').on(t.owner, t.modelId)],
+);
+
+/**
+ * What a session's passage vectors were made from (#180): the model, the
+ * session manifest they were read from and their text hash, so a new
+ * manifest with the same text is not embedded again, and where they came
+ * from (`device` or `server`).
+ */
+export const passageIndexState = pgTable(
+  'passage_index_state',
+  {
+    owner: text('owner').notNull(),
+    syncId: text('sync_id').notNull(),
+    modelId: text('model_id').notNull(),
+    manifestHash: text('manifest_hash').notNull(),
+    textHash: text('text_hash').notNull(),
+    source: text('source').notNull(),
+    indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.owner, t.syncId] })],
 );

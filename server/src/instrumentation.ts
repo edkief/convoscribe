@@ -4,7 +4,9 @@
 // web app listed them (#104), and size manifests pushed before usage was
 // tracked (#82) in the background, and schedule the daily storage
 // clean-up (#81). Language-model jobs (#179) left running by the last
-// process end as interrupted, and finished ones expire hourly.
+// process end as interrupted, and finished ones expire hourly. With an
+// embeddings service, every session's passages are embedded in the
+// background (#180).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   try {
@@ -46,6 +48,9 @@ export async function register() {
     },
     (err) => console.error('talking-point list backfill failed', err),
   );
+  // Passage vectors for asking by meaning (#180), when an embeddings service is set up.
+  const { startIndexer } = await import('./lib/semantic/index');
+  startIndexer();
   const { env } = await import('./lib/env');
   const mode = env().CLEANUP;
   if (mode !== 'off') {

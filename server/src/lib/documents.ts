@@ -7,6 +7,7 @@ import { missingBlobs } from './blobs';
 import { db, type Db } from './db';
 import { HttpError, type Kind } from './http';
 import { upsertSessionIndex } from './session-index';
+import { deleteSessionVectors, nudgeIndexer } from './semantic/index';
 import { deleteSessionText } from './session-search';
 import { deleteTalkingPointList, upsertTalkingPointList } from './talking-point-index';
 
@@ -143,7 +144,7 @@ export async function putDocument(
   const refs = blobRefs(parsed);
   const gzipped = gzipSync(push.manifest);
 
-  return db().transaction(async (tx) => {
+  const saved = await db().transaction(async (tx) => {
     await lockOwner(tx, owner);
     const missing = await missingBlobs(owner, refs, tx);
     if (missing.length > 0) throw new HttpError(422, 'missing_blobs', { missing });
@@ -193,6 +194,9 @@ export async function putDocument(
     if (kind === 'talking-points') await upsertTalkingPointList(tx, owner, syncId, push.manifestHash, parsed, push.changedAt);
     return meta(row);
   });
+  // A new session text, or vectors to adopt, for the semantic index (#180).
+  if (kind === 'session' || kind === 'vectors') nudgeIndexer();
+  return saved;
 }
 
 /**
@@ -244,7 +248,10 @@ export async function deleteDocument(
       .where(where)
       .returning();
     if (!trash) await tx.delete(documentBlobs).where(and(eq(documentBlobs.owner, owner), eq(documentBlobs.kind, kind), eq(documentBlobs.syncId, syncId)));
-    if (kind === 'session') await deleteSessionText(tx, owner, syncId);
+    if (kind === 'session') {
+      await deleteSessionText(tx, owner, syncId);
+      await deleteSessionVectors(tx, owner, syncId);
+    }
     if (kind === 'talking-points') await deleteTalkingPointList(tx, owner, syncId);
     return meta(row);
   });
@@ -276,7 +283,7 @@ export async function restoreSession(owner: string, syncId: string): Promise<Doc
     if (err instanceof HttpError) throw new HttpError(404, 'not_in_trash');
     // Stored manifests were valid JSON when pushed; restore it with an empty index row rather than fail.
   }
-  return db().transaction(async (tx) => {
+  const restored = await db().transaction(async (tx) => {
     await lockOwner(tx, owner);
     const [current] = await tx.select().from(documents).where(where);
     if (!inTrash(current, Date.now()) || current.trashedManifestHash !== manifestHash) {
@@ -300,6 +307,9 @@ export async function restoreSession(owner: string, syncId: string): Promise<Doc
     await upsertSessionIndex(tx, owner, syncId, manifestHash, parsed, changedAt);
     return meta(row);
   });
+  // Its vectors went with it to the trash (#180).
+  nudgeIndexer();
+  return restored;
 }
 
 /**

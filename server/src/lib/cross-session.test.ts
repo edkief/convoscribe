@@ -15,6 +15,8 @@ import {
   type SessionSource,
 } from './cross-session';
 import type { LlmMessage } from './llm-client';
+import { passagesHash, passagesOf, type Passage } from './semantic/passages';
+import type { PromptLine } from './summary-prompt';
 
 /** Shared with the app's `CrossSessionCasesTest`: both ports must give these. */
 const cases = JSON.parse(readFileSync(new URL('./cross-session.cases.json', import.meta.url), 'utf8')) as {
@@ -41,6 +43,7 @@ const cases = JSON.parse(readFileSync(new URL('./cross-session.cases.json', impo
   citations: { sessions: CitableSession[]; cases: { name: string; answer: string; expected: unknown }[] };
   strip: { answer: string; expected: string }[];
   questionTerms: { question: string; expected: string[] }[];
+  passages: { name: string; lines: PromptLine[]; summary: string | null; expected: { passages: Passage[]; hash: string } }[];
 };
 
 describe('cross-session retrieval, as the app does it (#180)', () => {
@@ -74,6 +77,12 @@ describe('cross-session retrieval, as the app does it (#180)', () => {
 
   it.each(cases.questionTerms.map((c) => [c.question, c] as const))('looks up the words of: %s', (_question, c) => {
     expect(questionTerms(c.question)).toEqual(c.expected);
+  });
+
+  it.each(cases.passages.map((c) => [c.name, c] as const))('cuts passages to embed: %s', (_name, c) => {
+    const passages = passagesOf(c.lines, c.summary);
+    expect(passages).toEqual(c.expected.passages);
+    expect(passagesHash(passages)).toBe(c.expected.hash);
   });
 
   it('never lets one session take more than its share of the budget', () => {
