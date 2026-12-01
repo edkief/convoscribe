@@ -40,7 +40,7 @@ prepend_path() {
 }
 
 prepend_path "$JAVA_HOME/bin"
-prepend_path "$CONVOSCRIBE_TOOLCHAIN/gradle-8.11.1/bin"
+prepend_path "$CONVOSCRIBE_TOOLCHAIN/gradle-8.14.8/bin"
 prepend_path "$ANDROID_HOME/cmdline-tools/latest/bin"
 prepend_path "$ANDROID_HOME/platform-tools"
 

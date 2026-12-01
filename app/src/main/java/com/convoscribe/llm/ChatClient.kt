@@ -158,12 +158,7 @@ class OpenAiChatClient(
                     // close(); an IOException is reported as a
                     // network error so the UI can show a friendly
                     // message instead of the raw stack trace.
-                    val wrapped = if (e is CancellationException) {
-                        e
-                    } else {
-                        LlmException("Network error calling $url: ${describeFailure(e)}", cause = e)
-                    }
-                    close(wrapped)
+                    close(LlmException("Network error calling $url: ${describeFailure(e)}", cause = e))
                 }
 
                 override fun onResponse(call: Call, response: Response) {
