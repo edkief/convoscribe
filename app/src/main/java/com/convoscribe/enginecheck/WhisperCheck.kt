@@ -16,7 +16,8 @@ import kotlinx.coroutines.withContext
  * [EngineCheckResult.initMs] and transcribing the clip is
  * [EngineCheckResult.processMs], so the real-time factor is the
  * decoding speed alone, as in a live recording, which keeps the model
- * loaded (issue #160). A failure becomes [EngineCheckResult.error],
+ * loaded (issue #160). Engines that time their stages add the encoder
+ * and decoder time ([EngineCheckResult.stages], issue #184). A failure becomes [EngineCheckResult.error],
  * never an exception.
  */
 suspend fun measureWhisper(
@@ -40,7 +41,8 @@ suspend fun measureWhisper(
                 firstRun = false,
                 audioMs = audioMs,
                 processMs = clock() - start,
-                text = finals.joinToString(" ") { it.text }
+                text = finals.joinToString(" ") { it.text },
+                stages = decoder.stageTimes
             )
         }
     } catch (ce: CancellationException) {

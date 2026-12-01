@@ -30,6 +30,9 @@ mkdir -p "$out"
 cd "$here"
 "$venv/bin/python" convert.py "$out" --part encoder
 "$venv/bin/python" convert.py "$out" --part decoder
+# The encoder runs on the GPU; the decoder runs on the CPU (see
+# WhisperLiteRtSession.kt), so only the encoder must suit the delegate.
+"$venv/bin/python" gpu_check.py "$out/encoder.tflite"
 
 clip="$(mktemp --suffix=.wav)"
 trap 'rm -f "$clip"' EXIT

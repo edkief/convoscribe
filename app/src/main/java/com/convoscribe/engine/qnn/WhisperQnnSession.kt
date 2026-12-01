@@ -7,6 +7,8 @@ import ai.onnxruntime.OrtSession
 import com.convoscribe.asr.WhisperDecoderStep
 import com.convoscribe.asr.WhisperFeatures
 import com.convoscribe.asr.WhisperGreedyDecoder
+import com.convoscribe.asr.WhisperStageClock
+import com.convoscribe.asr.WhisperStageTimes
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -42,6 +44,10 @@ internal class WhisperQnnSession private constructor(
 ) : AutoCloseable {
 
     private val uint16 = Uint16Cast(env)
+    private val clock = WhisperStageClock()
+
+    /** Encoder and decoder time since the session was opened. */
+    val stageTimes: WhisperStageTimes get() = clock.times()
 
     /** Token ids Whisper predicts for one window of at most 30 s, after [prompt]. */
     fun transcribe(samples: FloatArray, prompt: IntArray): List<Int> {
@@ -52,7 +58,7 @@ internal class WhisperQnnSession private constructor(
         }
         featureBuffer.rewind()
         return uint16.withUint16(featureBuffer, FEATURE_SHAPE) { input ->
-            encoder.run(mapOf(INPUT_FEATURES to input)).use { encoded ->
+            clock.encoder { encoder.run(mapOf(INPUT_FEATURES to input)) }.use { encoded ->
                 val cross = crossNames.associateWith { name ->
                     encoded.get(name).orElseThrow { IllegalStateException("encoder has no output $name") } as OnnxTensor
                 }
@@ -84,9 +90,11 @@ internal class WhisperQnnSession private constructor(
             val pos = OnnxTensor.createTensor(env, IntBuffer.wrap(intArrayOf(position)), longArrayOf(1))
             val result = try {
                 uint16.withUint16(maskBuffer, MASK_SHAPE) { maskTensor ->
-                    decoder.run(
-                        mapOf(INPUT_IDS to ids, POSITION_IDS to pos, ATTENTION_MASK to maskTensor) + selfCaches + cross
-                    )
+                    clock.step {
+                        decoder.run(
+                            mapOf(INPUT_IDS to ids, POSITION_IDS to pos, ATTENTION_MASK to maskTensor) + selfCaches + cross
+                        )
+                    }
                 }
             } finally {
                 ids.close()

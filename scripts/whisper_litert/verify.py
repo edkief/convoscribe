@@ -47,7 +47,10 @@ def main():
     enc, dec = encoder.get_signature_runner(), decoder.get_signature_runner()
 
     start = time.time()
-    cross = enc(input_features=feats)
+    # The encoder writes the cross caches with a batch of 1 (1x20x...),
+    # the decoder reads them as 20x1x...: the same bytes.
+    cross_shapes = {n: d["shape"] for n, d in dec.get_input_details().items() if "_cross_" in n}
+    cross = {n: v.reshape(cross_shapes[n]) for n, v in enc(input_features=feats).items()}
     enc_s = time.time() - start
     caches = {
         name: np.zeros(detail["shape"], dtype=np.float32)

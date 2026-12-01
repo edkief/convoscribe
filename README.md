@@ -1192,19 +1192,28 @@ loaded for each recording and released afterwards.
   Since #184 the switch is the *Run Whisper on* choice below, and an old
   *Run Whisper on the CPU* reads as *CPU*.
 - **On the GPU** (#184, experimental), on any chip: *Run Whisper on* →
-  *GPU*, then *Download Whisper for the GPU* (about 1.73 GB). The app
+  *GPU*, then *Download Whisper for the GPU* (about 1.62 GB). The app
   runs Whisper Large-v3-Turbo converted for LiteRT (fp16 weights, fixed
   shapes, the same encoder/decoder interface as Qualcomm's NPU build, so
-  the same greedy decoder drives both) through LiteRT 1.4.2's GPU
-  delegate; only the decoder's two embedding lookups stay on the CPU. The
-  first load compiles the model for the phone's GPU and caches it. If
+  the same greedy decoder drives both) through LiteRT 1.4.2: the encoder
+  on the GPU delegate, the decoder on the CPU (XNNPack, with the Settings
+  thread count). The decoder runs once per token, and LiteRT 1.x copies
+  its 70 MB of attention caches to the GPU on every call, which costs more
+  than the GPU saves (25 ms against 17 ms a token on a Snapdragon 8
+  Elite). The first load compiles the encoder for the phone's GPU and
+  caches it. If
   LiteRT does not support the GPU, or loading or decoding fails, the
   failure is recorded and Whisper falls back to the NPU (when verified)
   or the CPU for that call and the next ones; choosing *GPU* again
   retries. Engine check → *Check Whisper* times the GPU while it is
   chosen (`engine: whisper-gpu`; the report also has `processor`,
   `gpuDownloaded` and `gpuFailed`), and its result decides whether
-  recordings use it. Its speed is not measured on any phone yet.
+  recordings use it; it also shows the encoder's time per window and
+  the decoder's per token (as do the NPU's checks). The first GPU build
+  ran only 68 of the encoder's 2911 ops on the GPU (the delegate keeps
+  the largest run of ops it supports), which made it 12–15 times slower
+  than the CPU; the conversion script now writes the encoder out so the
+  delegate takes all of it.
 
 **Run Whisper on** (#183, #184) picks NPU (only on a chip with an NPU
 build), GPU or CPU; nothing chosen means the NPU once it is verified,
@@ -1219,7 +1228,11 @@ Tensor G4 (Pixel 9a) and every other phone instead.
 **Making the GPU build**: `bash scripts/convert-whisper-litert.sh`
 converts `openai/whisper-large-v3-turbo` (about 14 GB of memory; the
 Python environment goes under `$CONVOSCRIBE_TOOLCHAIN`), checks the
-result transcribes the sample clip exactly as transformers does, and
+encoder suits LiteRT's GPU delegate (`gpu_check.py`: every tensor with a
+batch of 1, no broadcast the delegate refuses; a failure there would
+leave most of the encoder on the CPU without any error on the phone),
+checks the result transcribes the sample clip exactly as transformers
+does, and
 writes `encoder.tflite`, `decoder.tflite`, `metadata.json`, a model card
 and `SHA256SUMS` to `dist/whisper-litert/`, printing the sizes
 `ModelCatalog.WHISPER_GPU` lists. Those files are uploaded as they are

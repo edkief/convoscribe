@@ -85,6 +85,8 @@ class QnnWhisperRecognizer(
         return object : WhisperDecoder {
             override val info = describe()
 
+            override val stageTimes get() = session.stageTimes
+
             override fun decode(samples: FloatArray): String =
                 TextNormalizer.normalize(tokens.decode(session.transcribe(samples, prompt)))
 

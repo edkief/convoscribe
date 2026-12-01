@@ -19,13 +19,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * On-device Whisper Large-v3-Turbo on the GPU through LiteRT (issue
- * #184, experimental): a [WhisperRecognizer] over
+ * #184, experimental; the encoder on the GPU, the decoder on the CPU,
+ * see [WhisperLiteRtSession]): a [WhisperRecognizer] over
  * [ModelCatalog.WHISPER_GPU], one build for every chip. Like the NPU
  * recognizer ([com.convoscribe.engine.qnn.QnnWhisperRecognizer]),
  * Silero VAD cuts the recording into speech segments of at most 28 s
  * ([SpeechChunker]) and each one becomes one line.
  *
- * The model (about 1.7 GB) is loaded for each call and released
+ * The model (about 1.6 GB) is loaded for each call and released
  * afterwards (the first load also compiles it for this GPU, which is
  * then cached); live Whisper keeps it loaded through [openDecoder]. A
  * failure to load or run it is thrown; [com.convoscribe.asr.WhisperEngine]
@@ -33,8 +34,10 @@ import kotlinx.coroutines.withContext
  */
 class LiteRtWhisperRecognizer(
     private val store: ModelStore,
-    /** Where the compiled GPU programs are kept between loads. */
+    /** Where the compiled GPU program is kept between loads. */
     private val gpuCacheDir: File? = null,
+    /** CPU threads for the decoder, read at each load (the Settings thread count). */
+    private val numThreads: () -> Int = { 4 },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : WhisperRecognizer {
 
@@ -70,9 +73,11 @@ class LiteRtWhisperRecognizer(
         }
         val prompt = WhisperTokens.prompt(language)
         val tokens = WhisperTokens.load(store.fileFor(ModelCatalog.WHISPER_TOKENS, "turbo-tokens.txt"))
-        val session = WhisperLiteRtSession.open(store.bundleDir(ModelCatalog.WHISPER_GPU), gpuCacheDir)
+        val session = WhisperLiteRtSession.open(store.bundleDir(ModelCatalog.WHISPER_GPU), gpuCacheDir, numThreads())
         return object : WhisperDecoder {
             override val info = describe()
+
+            override val stageTimes get() = session.stageTimes
 
             override fun decode(samples: FloatArray): String =
                 TextNormalizer.normalize(tokens.decode(session.transcribe(samples, prompt)))
