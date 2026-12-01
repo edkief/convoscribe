@@ -1298,6 +1298,72 @@
         "name": "an unknown session is left as text",
         "answer": "Nothing (Other, 2025-11-30, 00:10) here.",
         "expected": []
+      },
+      {
+        "name": "the heading’s form: a dash, the language, then the time",
+        "answer": "Movers are booked (Réunion d'équipe, lundi — 2025-12-02 (fr), 00:11).",
+        "expected": [
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "line": 2,
+            "atMs": 11000
+          }
+        ]
+      },
+      {
+        "name": "several times in one citation, one citation each",
+        "answer": "Marketing gets 20,000 more (Budget review — 2025-12-01 (en), 00:04, [00:31], 00:05).",
+        "expected": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 1,
+            "atMs": 4000
+          },
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 6,
+            "atMs": 31000
+          }
+        ]
+      },
+      {
+        "name": "an en dash, no language",
+        "answer": "Agreed (Budget review – 2025-12-01, 00:00).",
+        "expected": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 0,
+            "atMs": 0
+          }
+        ]
+      },
+      {
+        "name": "a hyphen in the title is not a separator",
+        "answer": "See (Budget-review, 2025-12-01, 00:04) and (Standup - 2025-12-03 (en), 00:10).",
+        "expected": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 1,
+            "atMs": 4000
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "line": null,
+            "atMs": null
+          }
+        ]
       }
     ]
   },
@@ -1313,6 +1379,14 @@
     {
       "answer": "No citation here.",
       "expected": "No citation here."
+    },
+    {
+      "answer": "Booked (Réunion — 2025-12-02 (fr), 00:05, 00:12).",
+      "expected": "Booked."
+    },
+    {
+      "answer": "In June (Office move — 2025-10-09 (en), 00:04) and May.",
+      "expected": "In June and May."
     }
   ],
   "questionTerms": [

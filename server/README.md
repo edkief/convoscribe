@@ -303,7 +303,10 @@ Each is cut into chunks, its summary first, and the chunks are ranked by
 matching words (BM25). No session takes more than 40% of
 `LLM_MAX_TRANSCRIPT_CHARS`. The app and the server read the same test cases
 (`src/lib/cross-session.cases.json`), so both pick the same excerpts and read
-the same citations.
+the same citations. Citations are read in the form the prompt asks
+for, `(title, date, mm:ss)`, and in the heading's own form, which models
+often copy, `(title — date (language), mm:ss, mm:ss)`: each time cited
+becomes a chip.
 
 With an embeddings service (*Embeddings* below), meaning counts as well as
 words: sessions close to the question in meaning become candidates even when

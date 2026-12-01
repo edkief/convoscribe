@@ -186,8 +186,17 @@ export type Citation = { syncId: string; title: string; date: string; line: numb
 /** A session sent with a question, as far as citing it goes: the lines sent, in time order. */
 export type CitableSession = { syncId: string; title: string; date: string; lines: { line: number; startMs: number }[] };
 
-/** `(title, yyyy-mm-dd, [h:]mm:ss)`; the title may hold commas, and the time may be in brackets. */
-const CITATION = /\(([^()]+?),\s*(\d{4}-\d{2}-\d{2}),\s*\[?((?:\d{1,2}:)?\d{1,2}:\d{2})]?\s*\)/g;
+/**
+ * `(title, yyyy-mm-dd, [h:]mm:ss)` as the prompt asks, and the heading's own
+ * form, which models copy: `(title — yyyy-mm-dd (lang), mm:ss)`. The title may
+ * hold commas; the date may be followed by the language in brackets; and
+ * there may be several times, each in square brackets or not.
+ */
+const CITATION =
+  /\(([^()]+?)\s*(?:,|[—–]|\s-)\s*(\d{4}-\d{2}-\d{2})(?:\s*\([^()]{1,20}\))?\s*,\s*((?:\[?(?:\d{1,2}:)?\d{1,2}:\d{2}]?\s*,\s*)*\[?(?:\d{1,2}:)?\d{1,2}:\d{2}]?)\s*\)/g;
+
+/** One time in a citation's list of times. */
+const CITED_TIME = /(?:\d{1,2}:)?\d{1,2}:\d{2}/g;
 
 /** What citations need of `excerpts`: each session and the transcript lines sent of it, in time order. */
 export function citable(excerpts: CrossExcerpts): CitableSession[] {
@@ -203,7 +212,7 @@ export function citable(excerpts: CrossExcerpts): CitableSession[] {
   }));
 }
 
-/** The citations in `answer`, in the order first cited, without repeats; ones that match no session sent are left out. */
+/** The citations in `answer`, one per cited time, in the order first cited, without repeats; ones that match no session sent are left out. */
 export function parseCitations(answer: string, sessions: CitableSession[]): Citation[] {
   const out: Citation[] = [];
   const seen = new Set<string>();
@@ -211,13 +220,15 @@ export function parseCitations(answer: string, sessions: CitableSession[]): Cita
     const [, title, date, time] = match;
     const session = citedSession(sessions, title, date);
     if (!session) continue;
-    const seconds = time.split(':').reduce((total, part) => total * 60 + Number(part), 0);
-    const line = [...session.lines].reverse().find((l) => Math.floor(l.startMs / 1000) <= seconds) ?? session.lines[0];
-    const citation: Citation = { syncId: session.syncId, title: session.title, date: session.date, line: line?.line ?? null, atMs: line?.startMs ?? null };
-    const key = JSON.stringify(citation);
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(citation);
+    for (const [at] of time.matchAll(CITED_TIME)) {
+      const seconds = at.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+      const line = [...session.lines].reverse().find((l) => Math.floor(l.startMs / 1000) <= seconds) ?? session.lines[0];
+      const citation: Citation = { syncId: session.syncId, title: session.title, date: session.date, line: line?.line ?? null, atMs: line?.startMs ?? null };
+      const key = JSON.stringify(citation);
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(citation);
+      }
     }
   }
   return out;
