@@ -4,6 +4,7 @@
 .gradle/
 build/
 **/build/
+scripts/env.*.sh
 local.properties
 .idea/
 *.iml
