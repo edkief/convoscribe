@@ -1,6 +1,8 @@
 package com.convoscribe.data
 
+import com.convoscribe.llm.CitableSession
 import com.convoscribe.llm.Citation
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -26,6 +28,11 @@ object GlobalChatCodec {
     fun decodeCitations(value: String?): List<Citation> =
         value?.let { decode { json.decodeFromString(citationList, it) } }.orEmpty()
 
+    fun encodePending(pending: PendingAnswer): String = json.encodeToString(PendingAnswer.serializer(), pending)
+
+    fun decodePending(value: String?): PendingAnswer? =
+        value?.let { decode { json.decodeFromString(PendingAnswer.serializer(), it) } }
+
     private inline fun <T> decode(block: () -> T): T? = try {
         block()
     } catch (_: SerializationException) {
@@ -34,3 +41,18 @@ object GlobalChatCodec {
         null
     }
 }
+
+/**
+ * A question's answer that the sync server is writing as job [jobId]
+ * (issue #179), with what it will be saved with once it arrives: the
+ * [sessions] its citations are read against, and how many excerpts of
+ * how many sessions it was based on, matched by meaning or not.
+ */
+@Serializable
+data class PendingAnswer(
+    val jobId: String,
+    val sessions: List<CitableSession>,
+    val excerptCount: Int,
+    val sessionCount: Int,
+    val semantic: Boolean
+)

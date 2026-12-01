@@ -113,6 +113,10 @@ import java.util.UUID
  * `talking_point_lists` and `talking_points` tables only, so there
  * are no lists and no session has talking points.
  *
+ * The 21 → 22 migration (issue #179) is automatic: a nullable
+ * `global_chat_messages.pendingAnswer`, so no question waits on the
+ * sync server.
+ *
  * [Converters] is registered so the enum columns ([SessionStatus],
  * [MessageKind], [MessageRole]) round-trip as their `name`.
  */
@@ -139,7 +143,7 @@ import java.util.UUID
         TalkingPointListEntity::class,
         TalkingPointEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -159,7 +163,8 @@ import java.util.UUID
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18, spec = Migration17To18::class),
         AutoMigration(from = 19, to = 20),
-        AutoMigration(from = 20, to = 21)
+        AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22)
     ]
 )
 @TypeConverters(Converters::class)

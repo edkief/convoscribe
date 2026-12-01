@@ -57,7 +57,10 @@ import com.convoscribe.export.SessionExportLoader
 import com.convoscribe.export.SessionExporter
 import com.convoscribe.llm.AutoTitler
 import com.convoscribe.llm.ChatClient
+import com.convoscribe.llm.JobChatClient
+import com.convoscribe.llm.JobRoutingChatClient
 import com.convoscribe.llm.LiveAssistant
+import com.convoscribe.llm.LlmJobClient
 import com.convoscribe.llm.MarkNotesWriter
 import com.convoscribe.llm.OpenAiChatClient
 import com.convoscribe.llm.SearchAssistSources
@@ -91,6 +94,7 @@ import com.convoscribe.sync.ServerConfigClient
 import com.convoscribe.sync.ServerOfferRefresher
 import com.convoscribe.sync.SyncEngine
 import com.convoscribe.sync.SyncStatusStore
+import com.convoscribe.ui.ask.AskAcrossJobs
 import com.convoscribe.update.GitHubReleases
 import com.convoscribe.update.InstalledApp
 import com.convoscribe.update.PackageApkInspector
@@ -829,6 +833,25 @@ class AppContainer(val context: Context) {
         settingsRepository.llmConfig(forTalkingPoints = true)
     }
 
+    /**
+     * The sync server's language-model jobs (issue #179): answers that
+     * outlive a request, followed again after a dropped connection.
+     */
+    val llmJobClient: LlmJobClient = LlmJobClient(llmHttpClient, settingsRepository::llmJobsConfig)
+
+    /**
+     * [chatClient] for summaries, which can take minutes: run as jobs on
+     * the sync server when it runs them (issue #179), else as before.
+     */
+    val summaryChatClient: ChatClient = JobRoutingChatClient(
+        direct = chatClient,
+        jobs = JobChatClient(llmJobClient, chatClient, applicationScope),
+        useJobs = { settingsRepository.settings.value.llmJobsInUse }
+    )
+
+    /** *Ask across sessions* answers the sync server writes (issue #179), kept for the whole app. */
+    val askAcrossJobs: AskAcrossJobs = AskAcrossJobs(sessionRepository, llmJobClient, applicationScope)
+
     /** The decision service in use (issue #101): a laya call takes well under a second. */
     val decisionHttpClient: OkHttpClient = httpClient.newBuilder()
         .readTimeout(60, TimeUnit.SECONDS)
@@ -872,7 +895,7 @@ class AppContainer(val context: Context) {
      */
     val sessionSummariser: SessionSummariser = SessionSummariser(
         sessionRepository,
-        chatClient,
+        summaryChatClient,
         settingsRepository,
         summaryTemplates,
         autoTitler,

@@ -14,6 +14,11 @@ import androidx.room.PrimaryKey
  * ([GlobalChatCodec]); [excerptCount] and [sessionCount] say what an
  * answer was based on, and [semantic] whether meaning counted as well
  * as words (issue #61). All `null` where they do not apply.
+ *
+ * [pendingAnswer] is set on a USER question whose answer the sync
+ * server is still writing as a job (issue #179): the job and what the
+ * answer will be read against ([PendingAnswer], as JSON). It is cleared
+ * once the answer is saved or has failed.
  */
 @Entity(tableName = "global_chat_messages")
 data class GlobalChatMessageEntity(
@@ -25,5 +30,6 @@ data class GlobalChatMessageEntity(
     val citations: String? = null,
     val excerptCount: Int? = null,
     val sessionCount: Int? = null,
-    val semantic: Boolean? = null
+    val semantic: Boolean? = null,
+    val pendingAnswer: String? = null
 )

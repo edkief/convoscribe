@@ -93,6 +93,11 @@ data class AskAcrossUiState(
  * failure keeps it and shows the error, [retryLast] resends it with
  * its filters, [cancel] stops the answer, and [clearHistory] drops the
  * whole history.
+ *
+ * With the sync server's model and its jobs ([jobs], issue #179), the
+ * answer is written by the server and followed by [AskAcrossJobs] for
+ * the whole app: leaving the screen doesn't stop it, and opening the
+ * screen picks up an answer still being written.
  */
 class AskAcrossViewModel(
     private val repository: SessionRepository,
@@ -100,6 +105,7 @@ class AskAcrossViewModel(
     private val chatClient: ChatClient,
     private val settings: SettingsRepository,
     private val semantic: SemanticSearch? = null,
+    private val jobs: AskAcrossJobs? = null,
     private val streamIntervalMs: Long = 0L,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -115,9 +121,22 @@ class AskAcrossViewModel(
 
     init {
         viewModelScope.launch {
+            var first = true
             repository.observeGlobalMessages().collect { list ->
                 rows = list
                 _state.update { it.copy(messages = list.map { row -> row.toMessage() }) }
+                if (first) jobs?.resume(list)
+                first = false
+            }
+        }
+        jobs?.let { runner ->
+            viewModelScope.launch {
+                // An answer the sync server writes (issue #179) shows as one streamed here.
+                runner.state.collect { job ->
+                    _state.update {
+                        it.copy(running = job.questionId != null, streaming = job.streaming, error = job.error)
+                    }
+                }
             }
         }
         viewModelScope.launch {
@@ -167,8 +186,8 @@ class AskAcrossViewModel(
         val filters = _state.value.filters.toSearchFilters()
         job = viewModelScope.launch {
             val history = history()
-            repository.addGlobalMessage(role = MessageRole.USER, content = trimmed, filters = filters)
-            answer(trimmed, history, filters)
+            val id = repository.addGlobalMessage(role = MessageRole.USER, content = trimmed, filters = filters)
+            answer(id, trimmed, history, filters)
         }
     }
 
@@ -178,16 +197,18 @@ class AskAcrossViewModel(
         val lastUser = rows.lastOrNull { it.role == MessageRole.USER } ?: return
         val filters = GlobalChatCodec.decodeFilters(lastUser.filters) ?: _state.value.filters.toSearchFilters()
         _state.update { it.copy(error = null) }
-        job = viewModelScope.launch { answer(lastUser.content, history(), filters) }
+        job = viewModelScope.launch { answer(lastUser.id, lastUser.content, history(), filters) }
     }
 
     /** Stop the answer being streamed; the question stays so it can be retried. */
     fun cancel() {
         job?.cancel()
         job = null
+        jobs?.cancel()
     }
 
     fun clearHistory() {
+        jobs?.takeIf { it.busy }?.cancel()
         viewModelScope.launch { repository.clearGlobalMessages() }
     }
 
@@ -201,9 +222,10 @@ class AskAcrossViewModel(
     /**
      * Pick the excerpts for [question] (and the question before it, for
      * follow-ups) within [filters], stream the answer and save it with
-     * its citations.
+     * its citations. [questionId] is the question's row, which an answer
+     * the sync server writes (issue #179) is marked on.
      */
-    private suspend fun answer(question: String, history: List<LlmMessage>, filters: SearchFilters) {
+    private suspend fun answer(questionId: Long, question: String, history: List<LlmMessage>, filters: SearchFilters) {
         _state.update { it.copy(streaming = "", running = true, error = null) }
         val accumulated = StringBuilder()
         val pacer = StreamPacer(streamIntervalMs)
@@ -231,8 +253,13 @@ class AskAcrossViewModel(
                 zone = zone,
                 semantic = matches
             )
+            val messages = PromptBuilder.questionAcrossSessions(excerpts, history, question)
+            if (jobs != null && settings.settings.value.llmJobsInUse) {
+                jobs.ask(questionId, messages, excerpts, semantic = matches != null)
+                return
+            }
             var failed = false
-            chatClient.stream(PromptBuilder.questionAcrossSessions(excerpts, history, question))
+            chatClient.stream(messages)
                 .onEach { token ->
                     accumulated.append(token)
                     if (pacer.due()) _state.update { it.copy(streaming = accumulated.toString()) }

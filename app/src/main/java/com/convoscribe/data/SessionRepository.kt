@@ -889,6 +889,10 @@ class SessionRepository(
         )
     )
 
+    /** Mark question [id] as answered by a sync-server job (issue #179), or clear the mark with `null`. */
+    suspend fun setGlobalPending(id: Long, pending: PendingAnswer?) =
+        globalChatDao.setPending(id, pending?.let { GlobalChatCodec.encodePending(it) })
+
     /** Clear the *Ask across sessions* history. */
     suspend fun clearGlobalMessages() = globalChatDao.deleteAll()
 
