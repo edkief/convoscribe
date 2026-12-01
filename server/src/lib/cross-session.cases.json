@@ -1,0 +1,1343 @@
+{
+  "sessions": {
+    "budget": {
+      "id": "budget",
+      "title": "Budget review",
+      "createdAt": 1764583200000,
+      "date": "2025-12-01",
+      "language": "en",
+      "summary": "Alice and Bob agreed the March budget.\nMarketing gets more.",
+      "lines": [
+        {
+          "startMs": 0,
+          "endMs": 4000,
+          "speaker": "Alice",
+          "text": "Let's start with the budget for March."
+        },
+        {
+          "startMs": 4000,
+          "endMs": 9000,
+          "speaker": "Bob",
+          "text": "Marketing asked for twenty thousand more."
+        },
+        {
+          "startMs": 9000,
+          "endMs": 15000,
+          "speaker": "Alice",
+          "text": "That seems high, but the campaign launches in April."
+        },
+        {
+          "startMs": 15000,
+          "endMs": 21000,
+          "speaker": "Bob",
+          "text": "We could move ten thousand from travel."
+        },
+        {
+          "startMs": 21000,
+          "endMs": 26000,
+          "speaker": "Alice",
+          "text": "Agreed, travel is down this quarter anyway."
+        },
+        {
+          "startMs": 26000,
+          "endMs": 31000,
+          "speaker": null,
+          "text": "Next item: the office move."
+        },
+        {
+          "startMs": 31000,
+          "endMs": 38000,
+          "speaker": "Bob",
+          "text": "The new lease starts in June, movers are booked."
+        },
+        {
+          "startMs": 38000,
+          "endMs": 44000,
+          "speaker": "Alice",
+          "text": "Great. Let's revisit the budget next month."
+        }
+      ]
+    },
+    "reunion": {
+      "id": "reunion",
+      "title": "Réunion d'équipe, lundi",
+      "createdAt": 1764669600000,
+      "date": "2025-12-02",
+      "language": "fr",
+      "summary": null,
+      "lines": [
+        {
+          "startMs": 0,
+          "endMs": 5000,
+          "speaker": "Claire",
+          "text": "On parle du déménagement du bureau."
+        },
+        {
+          "startMs": 5000,
+          "endMs": 11000,
+          "speaker": "Denis",
+          "text": "Le bail commence en juin, les déménageurs sont réservés."
+        },
+        {
+          "startMs": 11000,
+          "endMs": 17000,
+          "speaker": "Claire",
+          "text": "Et le budget marketing pour avril ?"
+        },
+        {
+          "startMs": 17000,
+          "endMs": 22000,
+          "speaker": "Denis",
+          "text": "Il reste à valider avec Alice."
+        },
+        {
+          "startMs": 22000,
+          "endMs": 30000,
+          "speaker": "Claire",
+          "text": "Je lui envoie un message demain matin."
+        }
+      ]
+    },
+    "standup": {
+      "id": "standup",
+      "title": "Standup",
+      "createdAt": 1764756000000,
+      "date": "2025-12-03",
+      "language": "en",
+      "summary": "Short standup about the release.",
+      "lines": [
+        {
+          "startMs": 0,
+          "endMs": 3000,
+          "speaker": "Eve",
+          "text": "Release candidate is out."
+        },
+        {
+          "startMs": 3000,
+          "endMs": 6000,
+          "speaker": "Frank",
+          "text": "I found a crash on login, fixing it today."
+        },
+        {
+          "startMs": 6000,
+          "endMs": 9000,
+          "speaker": "Eve",
+          "text": "Blocker for the release, so please prioritise."
+        },
+        {
+          "startMs": 63000,
+          "endMs": 66000,
+          "speaker": "Frank",
+          "text": "Done, the fix is merged."
+        }
+      ]
+    }
+  },
+  "select": [
+    {
+      "name": "words only: the budget across three sessions",
+      "sessions": [
+        "budget",
+        "reunion",
+        "standup"
+      ],
+      "question": "What did we decide about the budget?",
+      "maxChars": 600,
+      "expected": {
+        "sessions": [
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Alice: Let's start with the budget for March."
+              },
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "[00:04] Bob: Marketing asked for twenty thousand more."
+              },
+              {
+                "firstLine": 3,
+                "lastLine": 3,
+                "text": "[00:15] Bob: We could move ten thousand from travel."
+              },
+              {
+                "firstLine": 7,
+                "lastLine": 7,
+                "text": "[00:38] Alice: Great. Let's revisit the budget next month."
+              }
+            ]
+          },
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 2,
+                "lastLine": 3,
+                "text": "[00:11] Claire: Et le budget marketing pour avril ?\n[00:17] Denis: Il reste à valider avec Alice."
+              }
+            ]
+          },
+          {
+            "id": "standup",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Short standup about the release."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 1,
+                "text": "[00:00] Eve: Release candidate is out.\n[00:03] Frank: I found a crash on login, fixing it today."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 7,
+        "sessionCount": 3,
+        "semanticSessions": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Budget review — 2025-12-01 (en)\n[00:00] Alice: Let's start with the budget for March.\n[00:04] Bob: Marketing asked for twenty thousand more.\n[…]\n[00:15] Bob: We could move ten thousand from travel.\n[…]\n[00:38] Alice: Great. Let's revisit the budget next month.\n\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\n[00:11] Claire: Et le budget marketing pour avril ?\n[00:17] Denis: Il reste à valider avec Alice.\n\n## Standup — 2025-12-03 (en)\nSummary: Short standup about the release.\n[00:00] Eve: Release candidate is out.\n[00:03] Frank: I found a crash on login, fixing it today."
+          },
+          {
+            "role": "user",
+            "content": "What did we decide about the budget?"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 4000
+              },
+              {
+                "line": 3,
+                "startMs": 15000
+              },
+              {
+                "line": 7,
+                "startMs": 38000
+              }
+            ]
+          },
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 2,
+                "startMs": 11000
+              },
+              {
+                "line": 3,
+                "startMs": 17000
+              }
+            ]
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a tight budget: no session takes more than its share",
+      "sessions": [
+        "budget",
+        "reunion",
+        "standup"
+      ],
+      "question": "budget travel marketing release",
+      "maxChars": 300,
+      "expected": {
+        "sessions": [
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "[00:04] Bob: Marketing asked for twenty thousand"
+              },
+              {
+                "firstLine": 3,
+                "lastLine": 3,
+                "text": "travel."
+              },
+              {
+                "firstLine": 4,
+                "lastLine": 4,
+                "text": "[00:21] Alice: Agreed, travel is down this quarter"
+              }
+            ]
+          },
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "déménageurs sont réservés."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 2,
+                "text": "[00:11] Claire: Et le budget marketing pour avril"
+              }
+            ]
+          },
+          {
+            "id": "standup",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Short standup about the release."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Eve: Release candidate is out."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 7,
+        "sessionCount": 3,
+        "semanticSessions": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Budget review — 2025-12-01 (en)\n[00:04] Bob: Marketing asked for twenty thousand\n[…]\ntravel.\n[00:21] Alice: Agreed, travel is down this quarter\n\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\ndéménageurs sont réservés.\n[00:11] Claire: Et le budget marketing pour avril\n\n## Standup — 2025-12-03 (en)\nSummary: Short standup about the release.\n[00:00] Eve: Release candidate is out."
+          },
+          {
+            "role": "user",
+            "content": "budget travel marketing release"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 1,
+                "startMs": 4000
+              },
+              {
+                "line": 3,
+                "startMs": 15000
+              },
+              {
+                "line": 4,
+                "startMs": 21000
+              }
+            ]
+          },
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 1,
+                "startMs": 5000
+              },
+              {
+                "line": 2,
+                "startMs": 11000
+              }
+            ]
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "no shared word: chunks spread over the sessions",
+      "sessions": [
+        "budget",
+        "reunion",
+        "standup"
+      ],
+      "question": "xyzzy plugh",
+      "maxChars": 400,
+      "expected": {
+        "sessions": [
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Alice: Let's start with the budget for March."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 3,
+                "text": "April.\n[00:15] Bob: We could move ten thousand from travel."
+              }
+            ]
+          },
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 1,
+                "lastLine": 2,
+                "text": "réservés.\n[00:11] Claire: Et le budget marketing pour avril ?"
+              }
+            ]
+          },
+          {
+            "id": "standup",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Short standup about the release."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 2,
+                "text": "[00:06] Eve: Blocker for the release, so please prioritise."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 5,
+        "sessionCount": 3,
+        "semanticSessions": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Budget review — 2025-12-01 (en)\n[00:00] Alice: Let's start with the budget for March.\n[…]\nApril.\n[00:15] Bob: We could move ten thousand from travel.\n\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\nréservés.\n[00:11] Claire: Et le budget marketing pour avril ?\n\n## Standup — 2025-12-03 (en)\nSummary: Short standup about the release.\n[00:06] Eve: Blocker for the release, so please prioritise."
+          },
+          {
+            "role": "user",
+            "content": "xyzzy plugh"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 2,
+                "startMs": 9000
+              },
+              {
+                "line": 3,
+                "startMs": 15000
+              }
+            ]
+          },
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 1,
+                "startMs": 5000
+              },
+              {
+                "line": 2,
+                "startMs": 11000
+              }
+            ]
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "lines": [
+              {
+                "line": 2,
+                "startMs": 6000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a follow-up with the previous question and a speaker",
+      "sessions": [
+        "reunion",
+        "budget"
+      ],
+      "question": "and who confirmed it?",
+      "previous": "When does the lease start?",
+      "speaker": "Denis",
+      "maxChars": 500,
+      "history": [
+        {
+          "role": "user",
+          "content": "When does the lease start?"
+        },
+        {
+          "role": "assistant",
+          "content": "In June (Budget review, 2025-12-01, 00:31)."
+        }
+      ],
+      "expected": {
+        "sessions": [
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 2,
+                "text": "[00:11] Claire: Et le budget marketing pour avril ?"
+              },
+              {
+                "firstLine": 3,
+                "lastLine": 3,
+                "text": "[00:17] Denis: Il reste à valider avec Alice."
+              }
+            ]
+          },
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Alice and Bob agreed the March budget. Marketing gets more."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Alice: Let's start with the budget for March."
+              },
+              {
+                "firstLine": 6,
+                "lastLine": 6,
+                "text": "[00:31] Bob: The new lease starts in June, movers are booked."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 6,
+        "sessionCount": 2,
+        "semanticSessions": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\n[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés.\n[00:11] Claire: Et le budget marketing pour avril ?\n[00:17] Denis: Il reste à valider avec Alice.\n\n## Budget review — 2025-12-01 (en)\nSummary: Alice and Bob agreed the March budget. Marketing gets more.\n[00:00] Alice: Let's start with the budget for March.\n[…]\n[00:31] Bob: The new lease starts in June, movers are booked."
+          },
+          {
+            "role": "user",
+            "content": "When does the lease start?"
+          },
+          {
+            "role": "assistant",
+            "content": "In June (Budget review, 2025-12-01, 00:31)."
+          },
+          {
+            "role": "user",
+            "content": "and who confirmed it?"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 1,
+                "startMs": 5000
+              },
+              {
+                "line": 2,
+                "startMs": 11000
+              },
+              {
+                "line": 3,
+                "startMs": 17000
+              }
+            ]
+          },
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 6,
+                "startMs": 31000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "accents folded: reunion matches Réunion",
+      "sessions": [
+        "standup",
+        "reunion"
+      ],
+      "question": "reunion demenagement",
+      "maxChars": 500,
+      "expected": {
+        "sessions": [
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Claire: On parle du déménagement du bureau."
+              },
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 2,
+        "sessionCount": 1,
+        "semanticSessions": null,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\n[00:00] Claire: On parle du déménagement du bureau.\n[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés."
+          },
+          {
+            "role": "user",
+            "content": "reunion demenagement"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 5000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "meaning only: a paraphrase shares no word",
+      "sessions": [
+        "budget",
+        "reunion",
+        "standup"
+      ],
+      "question": "relocation of the premises",
+      "maxChars": 500,
+      "semantic": {
+        "budget": [
+          {
+            "firstLine": -1,
+            "lastLine": -1,
+            "cosine": 0.31
+          },
+          {
+            "firstLine": 0,
+            "lastLine": 7,
+            "cosine": 0.52
+          }
+        ],
+        "reunion": [
+          {
+            "firstLine": 0,
+            "lastLine": 4,
+            "cosine": 0.61
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Alice: Let's start with the budget for March."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 2,
+                "text": "[00:09] Alice: That seems high, but the campaign launches in April."
+              },
+              {
+                "firstLine": 5,
+                "lastLine": 5,
+                "text": "[00:26] Next item: the office move."
+              }
+            ]
+          },
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Claire: On parle du déménagement du bureau."
+              },
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 2,
+                "text": "[00:11] Claire: Et le budget marketing pour avril ?"
+              }
+            ]
+          },
+          {
+            "id": "standup",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Short standup about the release."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Eve: Release candidate is out."
+              },
+              {
+                "firstLine": 3,
+                "lastLine": 3,
+                "text": "[01:03] Frank: Done, the fix is merged."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 9,
+        "sessionCount": 3,
+        "semanticSessions": [
+          "reunion",
+          "budget"
+        ],
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Budget review — 2025-12-01 (en)\n[00:00] Alice: Let's start with the budget for March.\n[…]\n[00:09] Alice: That seems high, but the campaign launches in April.\n[…]\n[00:26] Next item: the office move.\n\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\n[00:00] Claire: On parle du déménagement du bureau.\n[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés.\n[00:11] Claire: Et le budget marketing pour avril ?\n\n## Standup — 2025-12-03 (en)\nSummary: Short standup about the release.\n[00:00] Eve: Release candidate is out.\n[…]\n[01:03] Frank: Done, the fix is merged."
+          },
+          {
+            "role": "user",
+            "content": "relocation of the premises"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 2,
+                "startMs": 9000
+              },
+              {
+                "line": 5,
+                "startMs": 26000
+              }
+            ]
+          },
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 5000
+              },
+              {
+                "line": 2,
+                "startMs": 11000
+              }
+            ]
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 3,
+                "startMs": 63000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "meaning and words fused",
+      "sessions": [
+        "budget",
+        "reunion",
+        "standup"
+      ],
+      "question": "the release crash",
+      "maxChars": 600,
+      "semantic": {
+        "standup": [
+          {
+            "firstLine": -1,
+            "lastLine": -1,
+            "cosine": 0.45
+          },
+          {
+            "firstLine": 0,
+            "lastLine": 3,
+            "cosine": 0.66
+          }
+        ],
+        "reunion": [
+          {
+            "firstLine": 0,
+            "lastLine": 4,
+            "cosine": 0.41
+          }
+        ],
+        "budget": [
+          {
+            "firstLine": 0,
+            "lastLine": 7,
+            "cosine": 0.2
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Alice and Bob agreed the March budget. Marketing gets more."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Alice: Let's start with the budget for March."
+              },
+              {
+                "firstLine": 7,
+                "lastLine": 7,
+                "text": "[00:38] Alice: Great. Let's revisit the budget next month."
+              }
+            ]
+          },
+          {
+            "id": "reunion",
+            "chunks": [
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Claire: On parle du déménagement du bureau."
+              },
+              {
+                "firstLine": 1,
+                "lastLine": 1,
+                "text": "[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés."
+              },
+              {
+                "firstLine": 2,
+                "lastLine": 3,
+                "text": "[00:11] Claire: Et le budget marketing pour avril ?\n[00:17] Denis: Il reste à valider avec Alice."
+              }
+            ]
+          },
+          {
+            "id": "standup",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Short standup about the release."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 1,
+                "text": "[00:00] Eve: Release candidate is out.\n[00:03] Frank: I found a crash on login, fixing it today."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 8,
+        "sessionCount": 3,
+        "semanticSessions": [
+          "standup",
+          "reunion"
+        ],
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Budget review — 2025-12-01 (en)\nSummary: Alice and Bob agreed the March budget. Marketing gets more.\n[00:00] Alice: Let's start with the budget for March.\n[…]\n[00:38] Alice: Great. Let's revisit the budget next month.\n\n## Réunion d'équipe, lundi — 2025-12-02 (fr)\n[00:00] Claire: On parle du déménagement du bureau.\n[00:05] Denis: Le bail commence en juin, les déménageurs sont réservés.\n[00:11] Claire: Et le budget marketing pour avril ?\n[00:17] Denis: Il reste à valider avec Alice.\n\n## Standup — 2025-12-03 (en)\nSummary: Short standup about the release.\n[00:00] Eve: Release candidate is out.\n[00:03] Frank: I found a crash on login, fixing it today."
+          },
+          {
+            "role": "user",
+            "content": "the release crash"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 7,
+                "startMs": 38000
+              }
+            ]
+          },
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 5000
+              },
+              {
+                "line": 2,
+                "startMs": 11000
+              },
+              {
+                "line": 3,
+                "startMs": 17000
+              }
+            ]
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nothing close in meaning: exactly words only",
+      "sessions": [
+        "budget",
+        "reunion",
+        "standup"
+      ],
+      "question": "the release crash",
+      "maxChars": 600,
+      "semantic": {
+        "standup": [
+          {
+            "firstLine": 0,
+            "lastLine": 3,
+            "cosine": 0.39
+          }
+        ]
+      },
+      "expected": {
+        "sessions": [
+          {
+            "id": "budget",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Alice and Bob agreed the March budget. Marketing gets more."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 0,
+                "text": "[00:00] Alice: Let's start with the budget for March."
+              },
+              {
+                "firstLine": 7,
+                "lastLine": 7,
+                "text": "[00:38] Alice: Great. Let's revisit the budget next month."
+              }
+            ]
+          },
+          {
+            "id": "standup",
+            "chunks": [
+              {
+                "firstLine": -1,
+                "lastLine": -1,
+                "text": "Summary: Short standup about the release."
+              },
+              {
+                "firstLine": 0,
+                "lastLine": 1,
+                "text": "[00:00] Eve: Release candidate is out.\n[00:03] Frank: I found a crash on login, fixing it today."
+              }
+            ]
+          }
+        ],
+        "excerptCount": 5,
+        "sessionCount": 2,
+        "semanticSessions": [],
+        "messages": [
+          {
+            "role": "system",
+            "content": "You answer questions about the user's past recorded conversations. Below are excerpts from several conversations, each under a heading `## <title> — <date> (<language>)`; lines start with their time in that conversation, like [12:34], and the speaker. […] marks a gap within a conversation, and a line starting with \"Summary:\" is that conversation's saved summary. Answer only from these excerpts; if the answer is not in them, say that it is not in the conversations you were given. Answer in the language of the question. After each fact, cite where it comes from as (<title>, <date>, mm:ss), with the title and date exactly as in the heading and the time of the line.\n\nExcerpts:\n## Budget review — 2025-12-01 (en)\nSummary: Alice and Bob agreed the March budget. Marketing gets more.\n[00:00] Alice: Let's start with the budget for March.\n[…]\n[00:38] Alice: Great. Let's revisit the budget next month.\n\n## Standup — 2025-12-03 (en)\nSummary: Short standup about the release.\n[00:00] Eve: Release candidate is out.\n[00:03] Frank: I found a crash on login, fixing it today."
+          },
+          {
+            "role": "user",
+            "content": "the release crash"
+          }
+        ],
+        "citable": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 7,
+                "startMs": 38000
+              }
+            ]
+          },
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "lines": [
+              {
+                "line": 0,
+                "startMs": 0
+              },
+              {
+                "line": 1,
+                "startMs": 3000
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fusedScores": [
+    {
+      "name": "words and meaning add up",
+      "bm25": [
+        2.5,
+        0,
+        1.2,
+        0.4
+      ],
+      "cosine": [
+        0.5,
+        0.7,
+        null,
+        0.39
+      ],
+      "expected": [
+        0.03252247488101534,
+        0.01639344262295082,
+        0.016129032258064516,
+        0.015873015873015872
+      ]
+    },
+    {
+      "name": "ties keep chunk order",
+      "bm25": [
+        1,
+        1,
+        0
+      ],
+      "cosine": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "expected": [
+        0.03278688524590164,
+        0.03225806451612903,
+        0.015873015873015872
+      ]
+    },
+    {
+      "name": "nothing matches",
+      "bm25": [
+        0,
+        0
+      ],
+      "cosine": [
+        null,
+        0.1
+      ],
+      "expected": [
+        0,
+        0
+      ]
+    }
+  ],
+  "citations": {
+    "sessions": [
+      {
+        "syncId": "budget",
+        "title": "Budget review",
+        "date": "2025-12-01",
+        "lines": [
+          {
+            "line": 0,
+            "startMs": 0
+          },
+          {
+            "line": 1,
+            "startMs": 4000
+          },
+          {
+            "line": 6,
+            "startMs": 31000
+          }
+        ]
+      },
+      {
+        "syncId": "reunion",
+        "title": "Réunion d'équipe, lundi",
+        "date": "2025-12-02",
+        "lines": [
+          {
+            "line": 1,
+            "startMs": 5000
+          },
+          {
+            "line": 2,
+            "startMs": 11000
+          }
+        ]
+      },
+      {
+        "syncId": "standup",
+        "title": "Standup",
+        "date": "2025-12-03",
+        "lines": []
+      }
+    ],
+    "cases": [
+      {
+        "name": "a citation per fact, in order, without repeats",
+        "answer": "The budget was agreed (Budget review, 2025-12-01, 00:05). The lease starts in June (Budget review, 2025-12-01, [00:35]) (Budget review, 2025-12-01, 00:06).",
+        "expected": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 1,
+            "atMs": 4000
+          },
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 6,
+            "atMs": 31000
+          }
+        ]
+      },
+      {
+        "name": "a title with commas, other case and no accents",
+        "answer": "Le bail commence en juin (reunion d'equipe, lundi, 2025-12-02, 0:12).",
+        "expected": [
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "line": 2,
+            "atMs": 11000
+          }
+        ]
+      },
+      {
+        "name": "the only session that day, under another title",
+        "answer": "See (The team meeting, 2025-12-02, 1:00:00).",
+        "expected": [
+          {
+            "syncId": "reunion",
+            "title": "Réunion d'équipe, lundi",
+            "date": "2025-12-02",
+            "line": 2,
+            "atMs": 11000
+          }
+        ]
+      },
+      {
+        "name": "a time before the first line sent opens at it",
+        "answer": "Early on (Budget review, 2025-12-01, 00:00).",
+        "expected": [
+          {
+            "syncId": "budget",
+            "title": "Budget review",
+            "date": "2025-12-01",
+            "line": 0,
+            "atMs": 0
+          }
+        ]
+      },
+      {
+        "name": "only the summary sent",
+        "answer": "Release done (Standup, 2025-12-03, 01:03).",
+        "expected": [
+          {
+            "syncId": "standup",
+            "title": "Standup",
+            "date": "2025-12-03",
+            "line": null,
+            "atMs": null
+          }
+        ]
+      },
+      {
+        "name": "an unknown session is left as text",
+        "answer": "Nothing (Other, 2025-11-30, 00:10) here.",
+        "expected": []
+      }
+    ]
+  },
+  "strip": [
+    {
+      "answer": "The budget was agreed (Budget review, 2025-12-01, 00:05).",
+      "expected": "The budget was agreed."
+    },
+    {
+      "answer": "A (X, 2025-01-01, 1:02:03) , then  B (Y, 2025-01-02, [00:10]) !",
+      "expected": "A, then B!"
+    },
+    {
+      "answer": "No citation here.",
+      "expected": "No citation here."
+    }
+  ],
+  "questionTerms": [
+    {
+      "question": "What did Alice say about the March budget?",
+      "expected": [
+        "alice",
+        "march",
+        "budget"
+      ]
+    },
+    {
+      "question": "Qu'est-ce que Denis a dit sur le déménagement ?",
+      "expected": [
+        "denis",
+        "demenagement"
+      ]
+    },
+    {
+      "question": "a I x 42 Q3 the THE Budget budget",
+      "expected": [
+        "42",
+        "q3",
+        "budget"
+      ]
+    }
+  ]
+}
