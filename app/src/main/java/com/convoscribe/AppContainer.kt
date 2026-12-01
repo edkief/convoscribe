@@ -337,9 +337,15 @@ class AppContainer(val context: Context) {
         nativeLibraryDir = context.applicationInfo.nativeLibraryDir ?: ""
     )
 
-    /** Whisper on the GPU through LiteRT (issue #184, experimental): one build for every chip. */
-    val whisperGpuRecognizer: LiteRtWhisperRecognizer =
-        LiteRtWhisperRecognizer(modelStore, gpuCacheDir = File(context.codeCacheDir, "whisper-gpu"))
+    /**
+     * Whisper on the GPU through LiteRT (issue #184, experimental): one
+     * build for every chip; its decoder uses the Settings thread count.
+     */
+    val whisperGpuRecognizer: LiteRtWhisperRecognizer = LiteRtWhisperRecognizer(
+        modelStore,
+        gpuCacheDir = File(context.codeCacheDir, "whisper-gpu"),
+        numThreads = { settingsRepository.settings.value.numThreads }
+    )
 
     /**
      * On-device Whisper (issues #158, #159): the NPU once the probe has
