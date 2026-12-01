@@ -269,3 +269,32 @@ export const llmJobs = pgTable(
   },
   (t) => [index('llm_jobs_owner_status').on(t.owner, t.status), index('llm_jobs_finished_at').on(t.finishedAt)],
 );
+
+/**
+ * The web app's questions across sessions and their answers (#180), per
+ * user. A question row names the job answering it; the job writes the
+ * answer row when it is done, so leaving the page loses nothing. Not synced:
+ * the app keeps its own history.
+ */
+export const askAcrossMessages = pgTable(
+  'ask_across_messages',
+  {
+    id: serial('id').primaryKey(),
+    owner: text('owner').notNull(),
+    /** `user` or `assistant`. */
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    /** A question's filters: `{ language, range, speaker, tag }`. */
+    filters: jsonb('filters'),
+    /** An answer's citations (`cross-session.ts` `Citation`s). */
+    citations: jsonb('citations'),
+    excerptCount: integer('excerpt_count'),
+    sessionCount: integer('session_count'),
+    /** An answer ranked by meaning as well as words. */
+    semantic: boolean('semantic').notNull().default(false),
+    /** The job answering a question, or that wrote an answer. */
+    jobId: text('job_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ask_across_messages_owner').on(t.owner, t.id)],
+);
