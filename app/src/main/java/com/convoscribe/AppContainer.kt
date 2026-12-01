@@ -340,7 +340,8 @@ class AppContainer(val context: Context) {
      * run it cleanly on this chip, otherwise the CPU, with a failure on
      * the NPU recorded in [npuAvailability] and retried on the CPU. Word
      * times are borrowed from the streaming engine. Used after Stop, for
-     * imports and for *Re-transcribe*.
+     * imports and for *Re-transcribe*. *Run Whisper on the CPU* (issue
+     * #183) keeps it on the CPU model.
      */
     val whisperRecognizer: WhisperEngine = WhisperEngine(
         npu = whisperNpuRecognizer,
@@ -348,7 +349,8 @@ class AppContainer(val context: Context) {
         npuChip = { whisperNpuRecognizer.asset()?.chipName },
         npuInstalled = whisperNpuRecognizer::isInstalled,
         cpuInstalled = whisperCpuRecognizer::isAvailable,
-        npuState = npuAvailability.whisperState()
+        npuState = npuAvailability.whisperState(),
+        onCpu = { settingsRepository.settings.value.whisperOnCpu }
     )
 
     /**

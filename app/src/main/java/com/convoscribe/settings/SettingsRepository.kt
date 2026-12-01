@@ -102,6 +102,7 @@ class SettingsRepository(
             putBoolean(KEY_WHISPER_AUTO, next.whisperAuto)
             putBoolean(KEY_WHISPER_LIVE, next.whisperLive)
             putInt(KEY_WHISPER_LIVE_MAX_SECONDS, next.whisperLiveMaxSeconds)
+            putBoolean(KEY_WHISPER_ON_CPU, next.whisperOnCpu)
             putString(KEY_SYNC_SERVER_URL, next.syncServerUrl)
             putBoolean(KEY_SYNC_ENABLED, next.syncEnabled)
             putBoolean(KEY_SYNC_AUDIO_ON_MOBILE_DATA, next.syncAudioOnMobileData)
@@ -317,6 +318,7 @@ class SettingsRepository(
             whisperAuto = prefs.getBoolean(KEY_WHISPER_AUTO, false),
             whisperLive = prefs.getBoolean(KEY_WHISPER_LIVE, false),
             whisperLiveMaxSeconds = prefs.getInt(KEY_WHISPER_LIVE_MAX_SECONDS, DEFAULT_WHISPER_LIVE_MAX_SECONDS),
+            whisperOnCpu = prefs.getBoolean(KEY_WHISPER_ON_CPU, false),
             syncServerUrl = (prefs.getString(KEY_SYNC_SERVER_URL, "") ?: "").trim().trimEnd('/'),
             syncEnabled = prefs.getBoolean(KEY_SYNC_ENABLED, false),
             syncAudioOnMobileData = prefs.getBoolean(KEY_SYNC_AUDIO_ON_MOBILE_DATA, false),
@@ -448,6 +450,7 @@ class SettingsRepository(
         const val KEY_WHISPER_AUTO = "whisperAuto"
         const val KEY_WHISPER_LIVE = "whisperLive"
         const val KEY_WHISPER_LIVE_MAX_SECONDS = "whisperLiveMaxSeconds"
+        const val KEY_WHISPER_ON_CPU = "whisperOnCpu"
 
         /** Live Whisper's longest segment (issue #160), in seconds. */
         const val DEFAULT_WHISPER_LIVE_MAX_SECONDS = 10

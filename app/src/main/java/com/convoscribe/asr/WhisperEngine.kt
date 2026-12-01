@@ -29,7 +29,12 @@ data class WhisperStatus(
     val npuInstalled: Boolean,
     val npuVerified: Boolean,
     val npuBlockedReason: String?,
-    val cpuInstalled: Boolean
+    val cpuInstalled: Boolean,
+    /**
+     * *Run Whisper on the CPU* (issue #183) is on, the CPU model is
+     * downloaded and the chip has an NPU build: the CPU is used by choice.
+     */
+    val cpuChosen: Boolean = false
 ) {
     /** The chip has an NPU build, so the NPU download is offered. */
     val npuSupported: Boolean get() = npuChip != null
@@ -49,6 +54,10 @@ data class WhisperStatus(
  * CPU when that model is downloaded; otherwise it is rethrown and the
  * caller keeps its live transcript. [describe] names the recognizer that
  * produced the last result, so the session records `npu` or `cpu`.
+ *
+ * [onCpu] (issue #183) makes it use the CPU model whenever that is
+ * downloaded, even with a verified NPU; what is on record about the NPU
+ * is kept, so turning it off goes back to the NPU without a new check.
  */
 class WhisperEngine(
     private val npu: WhisperRecognizer,
@@ -56,7 +65,8 @@ class WhisperEngine(
     private val npuChip: () -> String?,
     private val npuInstalled: () -> Boolean,
     private val cpuInstalled: () -> Boolean,
-    private val npuState: WhisperNpuState
+    private val npuState: WhisperNpuState,
+    private val onCpu: () -> Boolean = { false }
 ) : FileRecognizer {
 
     @Volatile
@@ -68,12 +78,14 @@ class WhisperEngine(
         val blocked = npuState.blockedReason()
         val verified = npuState.isVerified()
         val cpuOn = cpuInstalled()
+        val cpuChosen = chip != null && cpuOn && onCpu()
         val engine = when {
+            cpuChosen -> "cpu"
             npuOn && verified && blocked == null -> "npu"
             cpuOn -> "cpu"
             else -> null
         }
-        return WhisperStatus(engine, chip, npuOn, verified, blocked, cpuOn)
+        return WhisperStatus(engine, chip, npuOn, verified, blocked, cpuOn, cpuChosen)
     }
 
     /** Whisper can transcribe now, on the NPU or the CPU. */

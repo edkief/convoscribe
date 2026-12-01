@@ -66,9 +66,10 @@ class WhisperEngineTest {
     private var chip: String? = "Snapdragon 8 Gen 3"
     private var npuInstalled = true
     private var cpuInstalled = true
+    private var onCpu = false
     private val file = File("unused.wav")
 
-    private val engine = WhisperEngine(npu, cpu, { chip }, { npuInstalled }, { cpuInstalled }, state)
+    private val engine = WhisperEngine(npu, cpu, { chip }, { npuInstalled }, { cpuInstalled }, state, { onCpu })
 
     @Test
     fun verifiedNpu_isUsed_andRecorded() = runTest {
@@ -221,5 +222,55 @@ class WhisperEngineTest {
         cpuInstalled = false
         val ex = runCatching { engine.openDecoder("en") }.exceptionOrNull()
         assertEquals("Whisper is not downloaded", ex?.message)
+    }
+
+    @Test
+    fun cpuChosen_overridesAVerifiedNpu() = runTest {
+        // Issue #183: compare the CPU with a working NPU on one phone.
+        state.verified = true
+        onCpu = true
+
+        val status = engine.status()
+        assertEquals("cpu", status.engine)
+        assertTrue(status.cpuChosen)
+        assertEquals("from cpu", engine.transcribe(file, "en").single().text)
+        assertEquals(0, npu.calls)
+        assertEquals("cpu", engine.describe().engine)
+        engine.openDecoder("en").use { assertEquals("cpu", it.info.engine) }
+        assertEquals(0, npu.opened)
+    }
+
+    @Test
+    fun cpuChosen_withoutTheCpuModel_isIgnored() {
+        state.verified = true
+        onCpu = true
+        cpuInstalled = false
+
+        val status = engine.status()
+        assertEquals("npu", status.engine)
+        assertFalse(status.cpuChosen)
+    }
+
+    @Test
+    fun cpuChosen_onAChipWithoutAnNpuBuild_isNotReported() {
+        chip = null
+        onCpu = true
+
+        val status = engine.status()
+        assertEquals("cpu", status.engine)
+        assertFalse(status.cpuChosen)
+    }
+
+    @Test
+    fun cpuChosen_turnedOff_goesBackToTheVerifiedNpu_withItsStateKept() {
+        state.verified = true
+        onCpu = true
+        assertEquals("cpu", engine.status().engine)
+
+        onCpu = false
+
+        assertEquals("npu", engine.status().engine)
+        assertTrue(state.verified)
+        assertNull(state.blocked)
     }
 }
