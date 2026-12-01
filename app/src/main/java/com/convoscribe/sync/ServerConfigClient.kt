@@ -68,7 +68,7 @@ class ServerConfigClient(
             val model = service.model
                 ?: firstLlmModel(base, apiKey)
                 ?: return@withContext ServerConfigResult.Failed("Couldn't list the sync server's language models")
-            OfferedService(model)
+            OfferedService(model, jobs = service.jobs)
         }
         val transcription = body.transcription?.let { OfferedService(it.model.orEmpty()) }
         val decision = body.decision?.let { OfferedService(it.model.orEmpty()) }
@@ -110,7 +110,7 @@ class ServerConfigClient(
     }
 
     @Serializable
-    private data class ServiceBody(val model: String? = null)
+    private data class ServiceBody(val model: String? = null, val jobs: Boolean = false)
 
     @Serializable
     private data class ConfigBody(

@@ -49,6 +49,15 @@ class ServerConfigClientTest {
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
     @Test
+    fun aLanguageModelThatRunsJobs_saysSo() = runBlocking {
+        server.enqueue(json("""{"llm":{"model":"qwen3","jobs":true},"transcription":null}"""))
+
+        val result = client.fetch(base, "sync-key") as ServerConfigResult.Offered
+
+        assertEquals(OfferedService("qwen3", jobs = true), result.offer.llm)
+    }
+
+    @Test
     fun bothServices_areOfferedWithTheirModels_askedWithTheSyncKey() = runBlocking {
         server.enqueue(json("""{"llm":{"model":"qwen3"},"transcription":{"model":"parakeet"}}"""))
 

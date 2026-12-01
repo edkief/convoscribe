@@ -230,6 +230,12 @@ data class AppSettings(
     /** Model asked of the language model in use. */
     val llmModelInUse: String get() = if (llmFromServer) serverOffer?.llm?.model.orEmpty() else llmModel
 
+    /**
+     * Long language-model calls run as jobs on the sync server (issue #179):
+     * its model is in use and it runs them.
+     */
+    val llmJobsInUse: Boolean get() = llmFromServer && serverOffer?.llm?.jobs == true
+
     /** A language model is set up: summaries, questions and titles can run. */
     val llmConfigured: Boolean get() = llmBaseUrlInUse.isNotBlank() && llmModelInUse.isNotBlank()
 

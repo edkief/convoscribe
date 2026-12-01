@@ -16,9 +16,10 @@ enum class ServiceSource(val key: String) {
 
 /**
  * One service the sync server provides. [model] is the model to ask
- * for; blank means the server's own default.
+ * for; blank means the server's own default. [jobs]: the language model
+ * also runs long calls as jobs that outlive a request (issue #179).
  */
-data class OfferedService(val model: String = "")
+data class OfferedService(val model: String = "", val jobs: Boolean = false)
 
 /**
  * What the sync server said it provides, from
@@ -38,6 +39,9 @@ data class ServerOffer(
 
 /** The sync server's language model, under [AppSettings.syncServerUrl]. */
 const val SERVER_LLM_PATH = "/api/ai/v1/llm"
+
+/** The sync server's language-model jobs (issue #179), under [AppSettings.syncServerUrl]. */
+const val SERVER_JOBS_PATH = "/api/ai/v1/jobs"
 
 /** The sync server's transcription, under [AppSettings.syncServerUrl]. */
 const val SERVER_ASR_PATH = "/api/ai/v1/asr"

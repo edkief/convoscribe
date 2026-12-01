@@ -201,6 +201,21 @@ class ServerServicesSettingsTest {
         )
     }
 
+    @Test
+    fun llmJobs_areUsedOnlyWithTheServersModel_andPersist() {
+        val repo = newRepository()
+        connected(repo, bothOffered.copy(llm = OfferedService("qwen3", jobs = true)))
+        assertTrue(repo.settings.value.llmJobsInUse)
+        assertTrue(newRepository().settings.value.llmJobsInUse)
+
+        repo.update { withOwnEndpoints(it).copy(llmSource = ServiceSource.OWN) }
+        assertFalse(repo.settings.value.llmJobsInUse)
+
+        connected(repo)
+        repo.update { it.copy(llmSource = ServiceSource.SERVER) }
+        assertFalse(repo.settings.value.llmJobsInUse)
+    }
+
     /** A device set up before issue #94 keeps syncing exactly as it did. */
     @Test
     fun existingSyncSetup_loadsUnchanged_withServicesOff() {
