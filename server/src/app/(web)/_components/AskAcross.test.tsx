@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AskMessage } from '@/lib/ask-across';
-import { AskAcross, basedOn, filtersLabel } from './AskAcross';
+import { AskAcross, basedOn, filtersLabel, unindexedNote } from './AskAcross';
 
 const question = (over: Partial<AskMessage> = {}): AskMessage => ({
   id: 1,
@@ -12,6 +12,7 @@ const question = (over: Partial<AskMessage> = {}): AskMessage => ({
   excerptCount: null,
   sessionCount: null,
   semantic: false,
+  unindexed: null,
   createdAt: 0,
   ...over,
 });
@@ -42,6 +43,15 @@ describe('ask across sessions on the web (#180)', () => {
     expect(html).toContain('Based on 3 excerpts from 2 sessions');
     expect(html).toContain('fr · Last 7 days · Claire · #ops');
     expect(html).toContain('aria-label="Speaker"');
+  });
+
+  it('says how many sessions were matched by words only, as the app does', () => {
+    const html = renderToStaticMarkup(
+      <AskAcross initial={{ messages: [question(), { ...answer, semantic: true, unindexed: 2 }], pending: null }} options={OPTIONS} canAsk />,
+    );
+    expect(html).toContain('Based on 3 excerpts from 2 sessions · matched by meaning');
+    expect(html).toContain('2 sessions are not indexed for semantic search yet, so they are matched by words only.');
+    expect(unindexedNote(1)).toBe('1 session is not indexed for semantic search yet, so it is matched by words only.');
   });
 
   it('says how the answer was matched, as the app does', () => {

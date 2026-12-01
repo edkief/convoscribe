@@ -61,6 +61,13 @@ export function basedOn(answer: Pick<AskMessage, 'excerptCount' | 'sessionCount'
   return answer.semantic ? `${text} · matched by meaning` : text;
 }
 
+/** The note under an answer when some sessions had no vectors yet, as the app words it. */
+export function unindexedNote(count: number): string {
+  return count === 1
+    ? '1 session is not indexed for semantic search yet, so it is matched by words only.'
+    : `${count} sessions are not indexed for semantic search yet, so they are matched by words only.`;
+}
+
 /** The filters a question was asked with, in words; null when it had none. */
 export function filtersLabel(filters: AskFilters | null): string | null {
   if (!filters) return null;
@@ -264,6 +271,7 @@ export function AskAcross({ initial, options, canAsk }: { initial: History; opti
                   </p>
                 )}
                 {note && <p className="panel-meta qa-coverage">{note}</p>}
+                {m.semantic && !!m.unindexed && <p className="panel-meta">{unindexedNote(m.unindexed)}</p>}
               </li>
             );
           })}

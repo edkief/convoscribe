@@ -19,6 +19,8 @@ import { dayStart, isoDate } from './format';
 import { HttpError } from './http';
 import type { LlmMessage } from './llm-client';
 import { cancelJob, isRunning, JobError, startJob } from './llm-jobs';
+import { spokenToAll } from './semantic/passages';
+import { matchMeaning } from './semantic/search';
 import { fold } from './search-text';
 import { sessionView, spoken } from './transcript-export';
 
@@ -146,8 +148,14 @@ export async function candidates(owner: string, lookup: string, sessions: Indexe
   return chosen.map((id) => byId.get(id)!);
 }
 
+/**
+ * A session to answer from, and for each of its lines the index among every
+ * line of the session, which passage vectors count in.
+ */
+export type Source = SessionSource & { toAll: number[] };
+
 /** What `session` is answered from: its spoken lines, latest summary and day in `zone`. Null when it can't be read. */
-async function sourceOf(owner: string, session: IndexedSession, zone: string): Promise<SessionSource | null> {
+async function sourceOf(owner: string, session: IndexedSession, zone: string): Promise<Source | null> {
   const meta = await getDocumentMeta(owner, 'session', session.syncId);
   if (!meta || meta.deleted || !meta.manifestHash) return null;
   let manifest: unknown;
@@ -165,31 +173,45 @@ async function sourceOf(owner: string, session: IndexedSession, zone: string): P
     language: session.language ?? view.language ?? '',
     lines: spoken(view).map(({ startMs, endMs, speaker, text }) => ({ startMs, endMs, speaker, text })),
     summary: view.summaries.at(-1)?.content ?? null,
+    toAll: spokenToAll(manifest),
   };
 }
 
 /** The sources of `sessions`, in their order, a few manifests at a time. */
-export async function sourcesOf(owner: string, sessions: IndexedSession[], zone: string): Promise<SessionSource[]> {
-  const out: (SessionSource | null)[] = [];
+export async function sourcesOf(owner: string, sessions: IndexedSession[], zone: string): Promise<Source[]> {
+  const out: (Source | null)[] = [];
   for (let i = 0; i < sessions.length; i += READ_AT_ONCE) {
     out.push(...(await Promise.all(sessions.slice(i, i + READ_AT_ONCE).map((s) => sourceOf(owner, s, zone)))));
   }
-  return out.filter((s): s is SessionSource => s !== null);
+  return out.filter((s): s is Source => s !== null);
 }
 
 /**
  * How meaning takes part in one question (#180): the sessions close to it,
- * closest first, and the scorer for chunks. Null when it can't (no
- * embeddings service, or embedding the question failed): words alone, then.
+ * closest first, the best cosine over a session's lines (counted among every
+ * line), and which sessions have vectors. Null when it can't: no embeddings
+ * service, or embedding the question failed. Words alone, then.
  */
-export type Meaning = { sessions: string[]; scorer: SemanticScorer; unindexed: (ids: string[]) => number };
+export type Meaning = SemanticScorer & { sessions: string[]; isIndexed: (session: string) => boolean };
 export type MeaningFinder = (owner: string, lookup: string, signal: AbortSignal) => Promise<Meaning | null>;
 
-let findMeaning: MeaningFinder = async () => null;
+let findMeaning: MeaningFinder = matchMeaning;
 
-/** Set how questions are matched by meaning (the semantic index registers itself; tests replace it). */
-export function setMeaningFinder(finder: MeaningFinder) {
-  findMeaning = finder;
+/** Replace how questions are matched by meaning (tests only); none restores the embeddings service. */
+export function setMeaningFinder(finder?: MeaningFinder) {
+  findMeaning = finder ?? matchMeaning;
+}
+
+/** `meaning`'s scorer for chunks of `sources`, whose lines are the session page's. */
+function chunkScorer(meaning: Meaning, sources: Source[]): SemanticScorer {
+  const toAll = new Map(sources.map((s) => [s.id, s.toAll]));
+  return {
+    score(session, firstLine, lastLine) {
+      const map = toAll.get(session);
+      if (!map || firstLine < 0) return meaning.score(session, firstLine, lastLine);
+      return meaning.score(session, map[firstLine], map[lastLine]);
+    },
+  };
 }
 
 export type Picked = { excerpts: CrossExcerpts; messages: LlmMessage[]; semantic: boolean; unindexed: number };
@@ -223,12 +245,16 @@ export async function pick(
   }
   const chosen = await candidates(owner, lookup, sessions, meaning?.sessions ?? []);
   const sources = await sourcesOf(owner, chosen, zone);
-  const excerpts = selectAcross(sources, question, maxChars, { previous, speaker: filters.speaker, semantic: meaning?.scorer });
+  const excerpts = selectAcross(sources, question, maxChars, {
+    previous,
+    speaker: filters.speaker,
+    semantic: meaning && chunkScorer(meaning, sources),
+  });
   return {
     excerpts,
     messages: questionAcrossMessages(excerpts, history, question),
     semantic: meaning !== null,
-    unindexed: meaning ? meaning.unindexed(sessions.map((s) => s.syncId)) : 0,
+    unindexed: meaning ? sessions.filter((s) => !meaning.isIndexed(s.syncId)).length : 0,
   };
 }
 
@@ -244,6 +270,8 @@ export type AskMessage = {
   excerptCount: number | null;
   sessionCount: number | null;
   semantic: boolean;
+  /** Sessions passing the filters with no vectors yet, matched by words only. */
+  unindexed: number | null;
   createdAt: number;
 };
 
@@ -259,6 +287,7 @@ const toMessage = (row: typeof askAcrossMessages.$inferSelect): AskMessage => ({
   excerptCount: row.excerptCount,
   sessionCount: row.sessionCount,
   semantic: row.semantic,
+  unindexed: row.unindexed,
   createdAt: row.createdAt.getTime(),
 });
 
@@ -343,7 +372,7 @@ export async function ask(
     },
     {
       onDone: async (answer) => {
-        const { excerpts, semantic } = picked!;
+        const { excerpts, semantic, unindexed } = picked!;
         await db()
           .insert(askAcrossMessages)
           .values({
@@ -354,6 +383,7 @@ export async function ask(
             excerptCount: excerpts.excerptCount,
             sessionCount: excerpts.sessionCount,
             semantic,
+            unindexed: semantic ? unindexed : null,
             jobId,
           });
       },

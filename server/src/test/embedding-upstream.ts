@@ -25,8 +25,9 @@ const STOP = new Set(['the', 'a', 'of', 'and', 'le', 'la', 'du', 'de', 'en', 'is
 
 /**
  * A deterministic stand-in for EmbeddingGemma: a text's vector counts its
- * meanings (a word, or the meaning [MEANINGS] gives it) in 768 buckets, so
- * texts sharing a meaning are close even in other words.
+ * meanings (a word, or the meaning [MEANINGS] gives it, weighted) in 256
+ * buckets of 768 values, so texts sharing a meaning are close even in other
+ * words.
  */
 export function fakeVector(text: string): number[] {
   const out = new Array<number>(768).fill(0);
@@ -36,7 +37,8 @@ export function fakeVector(text: string): number[] {
     const meaning = MEANINGS[word] ?? word;
     let h = 0;
     for (const c of meaning) h = (h * 31 + c.charCodeAt(0)) % 256;
-    out[h] += 1;
+    // Words with a listed meaning carry more of it, as a real model's topic words would.
+    out[h] += MEANINGS[word] ? 3 : 1;
   }
   return out;
 }
