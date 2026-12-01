@@ -3127,7 +3127,8 @@ with the regression checks.
   transcribe live. The app does not crash at launch (onnxruntime's
   telemetry provider is removed from the manifest).
 - Step 2: the card says *This phone's Snapdragon … can run Whisper on its
-  NPU* and the button shows about 0.8 GB (the w8a16 build).
+  NPU* and the button shows about 0.8 GB (the w8a16 build), with
+  *Download the CPU model (1.04 GB)* under it (#183, section 74).
 - Step 3: after the download, *Checking Whisper on the NPU…* for up to a
   minute, then *Runs on the NPU (Snapdragon …)*. The app stays open
   during the check.
@@ -3361,6 +3362,48 @@ server README, *Embeddings*) and restart the server.
   meaning*; the log says the service failed, then indexing carries on once
   it is back.
 - Step 10: the history is empty. Sessions are unaffected.
+
+## 74. Whisper on the CPU on an NPU chip (issue #183)
+
+Use a phone with a supported Snapdragon chip (as in section 68), about
+2.5 GB free, and the English models.
+
+**Steps**
+
+1. Settings → *Recording & transcription* → *Whisper Large-v3-Turbo*
+   with Whisper deleted: read the card.
+2. **Download Whisper for the NPU** and wait for the NPU check to end.
+3. Tap **Download the CPU model (1.04 GB)**.
+4. Engine check → **Check Whisper**. *Copy report*.
+5. Settings → turn on **Run Whisper on the CPU**. Engine check →
+   **Check Whisper**. *Copy report*.
+6. With *Transcribe again with Whisper* on, record 30 s and **Stop**.
+   Open the session's info.
+7. Turn **Run Whisper on the CPU** off, and record and stop again.
+8. Kill and reopen the app; look at the switch.
+
+**Expected**
+
+- Step 1: both downloads are offered, the NPU build first. *Run Whisper
+  on the CPU* is shown, disabled.
+- Step 2: the card says *Runs on the NPU (Snapdragon …)*, and still
+  offers *Download the CPU model*. The switch stays disabled.
+- Step 3: after the download the CPU button is gone and the switch is
+  enabled, off; the card still says it runs on the NPU.
+- Step 4: the report has `runsOn: npu`, `cpuChosen: false`,
+  `engine: whisper-npu` and an RTF.
+- Step 5: the card says *Runs on the CPU, as chosen below, not on the NPU
+  of this phone's Snapdragon …*. The report has `runsOn: cpu`,
+  `cpuChosen: true`, `engine: whisper-cpu` and the CPU's RTF, normally
+  higher than step 4's.
+- Step 6: the session is transcribed with Whisper; session info shows
+  `asr-whisper-large-v3-turbo-int8` and engine `cpu`.
+- Step 7: no *Checking Whisper on the NPU…*; the card says *Runs on the
+  NPU* at once and session info shows engine `npu`.
+- Step 8: the switch keeps its last position.
+- On a phone without an NPU build (e.g. the Boox or a Pixel) the card has
+  one CPU download and no *Run Whisper on the CPU* switch, as in
+  section 67.
 
 ## Troubleshooting
 
