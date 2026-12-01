@@ -821,6 +821,10 @@
     <string name="settings_whisper_download">Download Whisper (%1$.2f GB)</string>
     <string name="settings_whisper_download_npu">Download Whisper for the NPU (%1$.2f GB)</string>
     <string name="settings_whisper_download_cpu_fallback">Download the CPU model instead (%1$.2f GB)</string>
+    <string name="settings_whisper_download_cpu">Download the CPU model (%1$.2f GB)</string>
+    <string name="settings_whisper_on_cpu_label">Run Whisper on the CPU</string>
+    <string name="settings_whisper_on_cpu_help">Uses the CPU model even where the NPU works, for example to compare their speed in Engine check. Slower on most phones, and warmer.</string>
+    <string name="settings_whisper_runs_cpu_chosen">Runs on the CPU, as chosen below, not on the NPU of this phone\'s %1$s.</string>
     <string name="settings_whisper_check_npu">Check the NPU again</string>
     <string name="settings_whisper_checking_npu">Checking Whisper on the NPU…</string>
     <string name="settings_whisper_npu_available">This phone\'s %1$s can run Whisper on its NPU.</string>

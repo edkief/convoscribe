@@ -272,6 +272,8 @@ data class SettingsUiState(
     val whisperLive: Boolean = false,
     /** Live Whisper's longest segment, in seconds (issue #160). */
     val whisperLiveMaxSeconds: Int = SettingsRepository.DEFAULT_WHISPER_LIVE_MAX_SECONDS,
+    /** *Run Whisper on the CPU* on an NPU chip (issue #183). */
+    val whisperOnCpu: Boolean = false,
     /** The semantic search model is downloaded (issue #61). */
     val semanticInstalled: Boolean = false,
     /** Sessions indexed for semantic search, and all sessions (issue #61). */
@@ -755,6 +757,15 @@ class SettingsViewModel(
         repo.update { it.copy(whisperAuto = enabled) }
     }
 
+    /**
+     * Persist *Run Whisper on the CPU* (issue #183) immediately; the next
+     * Whisper run uses it. The settings collector recomputes where Whisper
+     * runs.
+     */
+    fun setWhisperOnCpu(enabled: Boolean) {
+        repo.update { it.copy(whisperOnCpu = enabled) }
+    }
+
     /** Persist live Whisper (experimental, issue #160) immediately; used from the next recording. */
     fun setWhisperLive(enabled: Boolean) {
         repo.update { it.copy(whisperLive = enabled) }
@@ -1186,6 +1197,7 @@ class SettingsViewModel(
             whisperAuto = current.whisperAuto,
             whisperLive = current.whisperLive,
             whisperLiveMaxSeconds = current.whisperLiveMaxSeconds,
+            whisperOnCpu = current.whisperOnCpu,
             semanticInstalled = modelStore.isInstalled(ModelCatalog.TEXT_EMBEDDING_GEMMA),
             cleanAudioDefault = current.cleanAudioDefault,
             autoMarkNotes = current.autoMarkNotes,

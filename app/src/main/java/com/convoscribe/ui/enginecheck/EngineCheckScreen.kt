@@ -122,9 +122,12 @@ fun EngineCheckScreen(navController: androidx.navigation.NavHostController) {
 
                         // The NPU build runs in the probe process, so a native
                         // crash cannot close the app, and its verdict decides
-                        // whether recordings use the NPU (issue #159).
-                        override suspend fun run(sampleFile: File) =
-                            if (container.whisperRecognizer.status().npuInstalled) {
+                        // whether recordings use the NPU (issue #159). *Run
+                        // Whisper on the CPU* times the CPU model instead, to
+                        // compare the two (issue #183).
+                        override suspend fun run(sampleFile: File): EngineCheckResult {
+                            val status = container.whisperRecognizer.status()
+                            return if (status.npuInstalled && !status.cpuChosen) {
                                 container.whisperNpuProbe.runWhisper(sampleFile)
                             } else {
                                 measureWhisper(
@@ -133,6 +136,7 @@ fun EngineCheckScreen(navController: androidx.navigation.NavHostController) {
                                     clock = { System.nanoTime() / 1_000_000L }
                                 )
                             }
+                        }
 
                         override fun status() = container.whisperRecognizer.status()
                     }
