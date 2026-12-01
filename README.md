@@ -1223,7 +1223,9 @@ result transcribes the sample clip exactly as transformers does, and
 writes `encoder.tflite`, `decoder.tflite`, `metadata.json`, a model card
 and `SHA256SUMS` to `dist/whisper-litert/`, printing the sizes
 `ModelCatalog.WHISPER_GPU` lists. Those files are uploaded as they are
-(one download per file, no archive); `WHISPER_GPU_BASE` points at them.
+(one download per file, no archive) to
+https://huggingface.co/edkief/whisper-large-v3-turbo-litert, and
+`WHISPER_GPU_BASE` is pinned to the upload's revision.
 LiteRT 2.x is not used: its Kotlin API is built with Kotlin 2.4, which
 this project's Kotlin 2.0 cannot read.
 
@@ -1439,7 +1441,8 @@ same list with each model name + licence + source URL.
   build) — Apache-2.0, https://huggingface.co/qualcomm/Whisper-Large-V3-Turbo
   (Qualcomm AI Hub Models v0.67.0).
 - **Whisper Large-v3-Turbo for the GPU** (optional, #184) — MIT, OpenAI's
-  model converted for LiteRT by `scripts/convert-whisper-litert.sh`.
+  model converted for LiteRT by `scripts/convert-whisper-litert.sh`,
+  https://huggingface.co/edkief/whisper-large-v3-turbo-litert.
 - **sherpa-onnx** — Apache-2.0, https://github.com/k2-fsa/sherpa-onnx.
 - **LiteRT 1.4.2 and its GPU delegate** — Apache-2.0,
   https://github.com/google-ai-edge/LiteRT.

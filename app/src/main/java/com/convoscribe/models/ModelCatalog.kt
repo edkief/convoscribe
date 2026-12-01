@@ -498,13 +498,14 @@ object ModelCatalog {
         whisperNpuFor(socModel)?.let { listOf(it.bundle, WHISPER_TOKENS, VAD_SILERO) } ?: emptyList()
 
     /**
-     * Where the LiteRT Whisper build (issue #184) is hosted: one file per
-     * model graph, made by `scripts/convert-whisper-litert.sh`, with the
-     * sizes it prints. Pin it to the revision the files were uploaded
-     * at, like the other Hugging Face models.
+     * Where the LiteRT Whisper build (issue #184) is hosted: the files
+     * `scripts/convert-whisper-litert.sh` writes, with the sizes it
+     * prints. Pinned to a revision: the downloader checks each file's
+     * exact size.
      */
     private const val WHISPER_GPU_BASE =
-        "https://huggingface.co/edkief/whisper-large-v3-turbo-litert/resolve/main/"
+        "https://huggingface.co/edkief/whisper-large-v3-turbo-litert/resolve/" +
+            "f68ae1038e9b9ed31188ad58e88f8e04aac9d085/"
 
     /**
      * Whisper Large-v3-Turbo converted for LiteRT (issue #184,
