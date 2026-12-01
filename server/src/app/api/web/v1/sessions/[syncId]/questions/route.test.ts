@@ -7,6 +7,7 @@ import { resetLlmClient } from '@/lib/llm-client';
 import { QA_EXCERPTS_PREFIX, QA_SYSTEM_PREFIX } from '@/lib/qa-prompt';
 import { stubServerEnv } from '@/test/env';
 import { ctx, request, setupSyncServer } from '@/test/http';
+import { firstEvent } from '@/test/llm-upstream';
 import { pushManifest, sessionManifest } from '@/test/sessions';
 import { POST } from './route';
 
@@ -164,7 +165,7 @@ describe('POST /api/web/v1/sessions/<syncId>/questions (#118)', () => {
     };
     const res = await ask('s1', { baseRevision: pushed.revision, question: 'q?' });
     const reader = res.body!.getReader();
-    await reader.read();
+    await firstEvent(reader);
     await reader.cancel();
     finish();
     await new Promise((resolve) => setTimeout(resolve, 100));

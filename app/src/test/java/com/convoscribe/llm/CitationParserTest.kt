@@ -100,4 +100,21 @@ class CitationParserTest {
         )
         assertEquals("Nothing cited (yet).", CitationParser.strip("Nothing cited (yet)."))
     }
+
+    @Test
+    fun citableSessions_survivingAsJson_citeAsTheExcerptsDo() {
+        val answer = "The budget is 40k (Weekly, Acme, 2026-10-01, 01:10). " +
+            "Bob agreed (Weekly, Acme, 2026-10-01, [01:15]). Later (Weekly, Acme, 2026-10-01, 00:01)."
+        val pending = com.convoscribe.data.PendingAnswer(
+            jobId = "j",
+            sessions = CitationParser.citable(excerpts),
+            excerptCount = 1,
+            sessionCount = 1,
+            semantic = false
+        )
+        val saved = com.convoscribe.data.GlobalChatCodec.decodePending(
+            com.convoscribe.data.GlobalChatCodec.encodePending(pending)
+        )!!
+        assertEquals(CitationParser.parse(answer, excerpts), CitationParser.parse(answer, saved.sessions))
+    }
 }

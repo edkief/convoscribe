@@ -243,3 +243,29 @@ export const cleanupRuns = pgTable('cleanup_runs', {
   report: jsonb('report'),
   error: text('error'),
 });
+
+/**
+ * A chat completion the server runs on its own (#179), so an answer that
+ * takes minutes outlives the request that asked for it: devices start one,
+ * follow its text from any point, and come back to it after losing the
+ * connection. Only the answer is kept, never the request; a job running
+ * when the server stops ends as `failed` (`interrupted`) at the next start,
+ * and finished jobs are deleted a day later.
+ */
+export const llmJobs = pgTable(
+  'llm_jobs',
+  {
+    id: text('id').primaryKey(),
+    owner: text('owner').notNull(),
+    /** `running`, `done`, `failed` or `cancelled`. */
+    status: text('status').notNull(),
+    /** The answer so far, saved at most every second while it runs. */
+    text: text('text').notNull().default(''),
+    /** Why it failed: an `LlmError` code, `empty_reply` or `interrupted`. */
+    error: text('error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('llm_jobs_owner_status').on(t.owner, t.status), index('llm_jobs_finished_at').on(t.finishedAt)],
+);

@@ -77,6 +77,7 @@ fun AskAcrossScreen(navController: NavHostController, onBack: (() -> Unit)? = nu
                     chatClient = container.chatClient,
                     settings = container.settingsRepository,
                     semantic = SemanticSearch(container.database.semanticIndexDao(), container.textEmbedderFactory),
+                    jobs = container.askAcrossJobs,
                     streamIntervalMs = streamIntervalMs
                 )
             }

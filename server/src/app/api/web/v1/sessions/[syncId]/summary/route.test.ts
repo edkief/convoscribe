@@ -9,6 +9,7 @@ import { PART_NOTES_SYSTEM } from '@/lib/summary-prompt';
 import { setServices } from '@/lib/access';
 import { stubServerEnv } from '@/test/env';
 import { ctx, request, setupSyncServer } from '@/test/http';
+import { firstEvent } from '@/test/llm-upstream';
 import { pushManifest, sessionManifest } from '@/test/sessions';
 import { POST } from './route';
 
@@ -190,7 +191,7 @@ describe('POST /api/web/v1/sessions/<syncId>/summary (#117)', () => {
     };
     const res = await summarise('s1', { baseRevision: pushed.revision });
     const reader = res.body!.getReader();
-    await reader.read();
+    await firstEvent(reader);
     await reader.cancel();
     finish();
     await new Promise((resolve) => setTimeout(resolve, 100));

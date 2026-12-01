@@ -3,7 +3,8 @@
 // app (#80) or search (#83) existed, talking-point lists pushed before the
 // web app listed them (#104), and size manifests pushed before usage was
 // tracked (#82) in the background, and schedule the daily storage
-// clean-up (#81).
+// clean-up (#81). Language-model jobs (#179) left running by the last
+// process end as interrupted, and finished ones expire hourly.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   try {
@@ -16,6 +17,16 @@ export async function register() {
     console.error(err);
     process.exit(1);
   }
+  // Language-model jobs (#179) the last process was running can't finish now.
+  const { expireJobs, recoverJobs, scheduleJobExpiry } = await import('./lib/llm-jobs');
+  recoverJobs().then(
+    (n) => {
+      if (n) console.log(`llm jobs: ${n} interrupted by the restart`);
+    },
+    (err) => console.error('llm job recovery failed', err),
+  );
+  expireJobs().catch((err) => console.error('llm job expiry failed', err));
+  scheduleJobExpiry();
   const { backfillManifestSizes, backfillSessionIndex, backfillTalkingPointLists } = await import('./lib/backfill');
   backfillManifestSizes().then(
     ({ filled, skipped }) => {

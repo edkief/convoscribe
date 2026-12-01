@@ -79,3 +79,19 @@ export async function manifestOf(owner: string, syncId: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { meta, manifest: JSON.parse(Buffer.from(await readManifest(owner, 'session', syncId, meta.manifestHash!)).toString('utf8')) as any };
 }
+
+/**
+ * The first event a streamed answer sends, read past the empty lines that
+ * keep it alive (#179); the rest is left to read.
+ */
+export async function firstEvent(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<Record<string, unknown>> {
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) throw new Error('the stream ended before any event');
+    text += decoder.decode(value, { stream: true });
+    const line = text.split('\n').find((l) => l.trim() !== '' && text.includes(l + '\n'));
+    if (line) return JSON.parse(line) as Record<string, unknown>;
+  }
+}

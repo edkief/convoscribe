@@ -27,7 +27,7 @@ describe('GET /api/sync/v1/config (#93)', () => {
     });
     const res = await config();
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({ llm: { model: 'qwen3-8b' }, transcription: { model: null }, decision: { model: null } });
+    expect(JSON.parse(text)).toEqual({ llm: { model: 'qwen3-8b', jobs: true }, transcription: { model: null }, decision: { model: null } });
     for (const secret of ['llm.internal', 'llm-secret', 'parakeet-asr', 'laya.llama', 'laya-secret']) expect(text).not.toContain(secret);
   });
 
@@ -57,7 +57,7 @@ describe('GET /api/sync/v1/config (#93)', () => {
       stubServerEnv({ ...everything, DEFAULT_USER_SERVICES: 'llm' });
       const res = await config();
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ llm: { model: 'qwen3-8b' }, transcription: null, decision: null });
+      expect(await res.json()).toEqual({ llm: { model: 'qwen3-8b', jobs: true }, transcription: null, decision: null });
     });
   });
 });

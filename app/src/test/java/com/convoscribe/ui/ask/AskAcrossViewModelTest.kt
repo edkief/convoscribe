@@ -6,25 +6,34 @@ import androidx.test.core.app.ApplicationProvider
 import com.convoscribe.data.AppDatabase
 import com.convoscribe.data.GlobalChatCodec
 import com.convoscribe.data.MessageRole
+import com.convoscribe.data.PendingAnswer
 import com.convoscribe.data.SearchFilters
 import com.convoscribe.data.SessionEntity
 import com.convoscribe.data.SessionRepository
 import com.convoscribe.data.SessionSearch
 import com.convoscribe.data.SessionStatus
 import com.convoscribe.llm.ChatClient
+import com.convoscribe.llm.CitableLine
+import com.convoscribe.llm.CitableSession
 import com.convoscribe.llm.Citation
 import com.convoscribe.llm.LlmException
+import com.convoscribe.llm.LlmJobs
 import com.convoscribe.llm.LlmMessage
 import com.convoscribe.llm.embedding.FakeTextEmbedderFactory
 import com.convoscribe.llm.embedding.SemanticIndexRunner
 import com.convoscribe.llm.embedding.SemanticSearch
 import com.convoscribe.settings.InMemorySecretStore
+import com.convoscribe.settings.OfferedService
+import com.convoscribe.settings.ServerOffer
+import com.convoscribe.settings.ServiceSource
 import com.convoscribe.settings.SettingsRepository
 import java.io.File
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -37,6 +46,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -93,15 +103,17 @@ class AskAcrossViewModelTest {
         return id
     }
 
-    private fun vm(client: ChatClient, semantic: SemanticSearch? = null) = AskAcrossViewModel(
-        repository = repo,
-        search = SessionSearch(db.searchDao()),
-        chatClient = client,
-        settings = settings,
-        semantic = semantic,
-        clock = { NOW },
-        zone = ZoneOffset.UTC
-    )
+    private fun vm(client: ChatClient, semantic: SemanticSearch? = null, jobs: AskAcrossJobs? = null) =
+        AskAcrossViewModel(
+            repository = repo,
+            search = SessionSearch(db.searchDao()),
+            chatClient = client,
+            settings = settings,
+            semantic = semantic,
+            jobs = jobs,
+            clock = { NOW },
+            zone = ZoneOffset.UTC
+        )
 
     @Test
     fun aFactOnlyInAnOlderSessionIsSentAndCited() = runTest(dispatcher) {
@@ -268,6 +280,174 @@ class AskAcrossViewModelTest {
 
         assertTrue(client.lastMessages!!.first().content.contains("## Budget"))
         assertFalse(vm.state.value.messages.last().semantic)
+    }
+
+    /** The sync server's model, running jobs (issue #179). */
+    private fun useServerJobs() {
+        settings.update { it.copy(syncServerUrl = "http://sync.test") }
+        val offer = ServerOffer(llm = OfferedService("m", jobs = true), fetchedAt = 1L)
+        settings.update { it.copy(serverOffer = offer).withServerServicesOn().copy(llmSource = ServiceSource.SERVER) }
+        assertTrue(settings.settings.value.llmJobsInUse)
+    }
+
+    /** The runner, in a scope of the test dispatcher: `advanceUntilIdle` skips `backgroundScope`. */
+    private fun runner(jobs: LlmJobs) = AskAcrossJobs(repo, jobs, CoroutineScope(SupervisorJob() + dispatcher))
+
+    private suspend fun planning(): Long {
+        val filler = List(30) { "we talked about the weather and the traffic again" }
+        session("Recent chat", NOW - DAY, filler)
+        return session("Planning", JAN_1, filler.take(5) + "the Kowalski contract is signed for 40k" + filler)
+    }
+
+    private val citedAnswer = listOf("Signed for 40k ", "(Planning, 2026-01-01, 00:50).")
+
+    @Test
+    fun jobs_theAnswerIsWrittenByTheServer_andOutlivesTheScreen() = runTest(dispatcher) {
+        useServerJobs()
+        val older = planning()
+        val jobs = FakeJobs()
+        val runner = runner(jobs)
+        val direct = FakeChatClient(listOf("not used"))
+        val first = vm(direct, jobs = runner)
+
+        first.ask("What happened with the Kowalski contract?")
+        advanceUntilIdle()
+
+        assertEquals(1, jobs.started.size)
+        assertTrue(jobs.started.single().first().content.contains("Kowalski contract is signed"))
+        assertTrue(first.state.value.running)
+        val pending = GlobalChatCodec.decodePending(repo.observeGlobalMessages().first().single().pendingAnswer)
+        assertEquals("job-1", pending!!.jobId)
+
+        // The screen is opened again while the server is still writing.
+        val again = vm(direct, jobs = runner)
+        advanceUntilIdle()
+        assertEquals(1, jobs.started.size)
+        jobs.answer("job-1", citedAnswer)
+        advanceUntilIdle()
+
+        val state = again.state.first { it.messages.size == 2 && !it.running }
+        val segment = repo.getSegments(older)[5]
+        assertEquals(
+            listOf(Citation(older, "Planning", "2026-01-01", segment.id, 50_000L)),
+            state.messages.last().citations
+        )
+        assertEquals(1, state.messages.last().sessionCount)
+        assertNull(repo.observeGlobalMessages().first().first().pendingAnswer)
+        assertEquals(listOf("job-1"), jobs.cancelled)
+        assertEquals(null, direct.lastMessages)
+    }
+
+    @Test
+    fun jobs_anAnswerStillBeingWritten_isPickedUpWhenTheAppOpensAgain() = runTest(dispatcher) {
+        useServerJobs()
+        val older = planning()
+        val segment = repo.getSegments(older)[5]
+        val question = repo.addGlobalMessage(role = MessageRole.USER, content = "What about Kowalski?")
+        repo.setGlobalPending(
+            question,
+            PendingAnswer(
+                jobId = "job-9",
+                sessions = listOf(
+                    CitableSession(older, "Planning", "2026-01-01", listOf(CitableLine(segment.id, 50_000L)))
+                ),
+                excerptCount = 3,
+                sessionCount = 1,
+                semantic = false
+            )
+        )
+        val jobs = FakeJobs().apply { answer("job-9", citedAnswer) }
+
+        val vm = vm(FakeChatClient(emptyList()), jobs = runner(jobs))
+        advanceUntilIdle()
+
+        val answer = vm.state.first { it.messages.size == 2 && !it.running }.messages.last()
+        assertEquals(citedAnswer.joinToString(""), answer.content)
+        assertEquals(listOf(Citation(older, "Planning", "2026-01-01", segment.id, 50_000L)), answer.citations)
+        assertEquals(3, answer.excerptCount)
+        assertNull(repo.observeGlobalMessages().first().first().pendingAnswer)
+    }
+
+    @Test
+    fun jobs_stop_cancelsTheJob_andKeepsTheQuestion() = runTest(dispatcher) {
+        useServerJobs()
+        planning()
+        val jobs = FakeJobs()
+        val vm = vm(FakeChatClient(emptyList()), jobs = runner(jobs))
+
+        vm.ask("What happened with the Kowalski contract?")
+        advanceUntilIdle()
+        vm.cancel()
+        advanceUntilIdle()
+
+        assertEquals(listOf("job-1"), jobs.cancelled)
+        val rows = repo.observeGlobalMessages().first()
+        assertEquals(MessageRole.USER, rows.single().role)
+        assertNull(rows.single().pendingAnswer)
+        assertFalse(vm.state.value.running)
+    }
+
+    @Test
+    fun jobs_aFailedAnswer_showsWhy_andCanBeRetried() = runTest(dispatcher) {
+        useServerJobs()
+        planning()
+        val jobs = FakeJobs().apply { failure = LlmException("The sync server restarted before the answer was done") }
+        val vm = vm(FakeChatClient(emptyList()), jobs = runner(jobs))
+
+        vm.ask("What happened with the Kowalski contract?")
+        advanceUntilIdle()
+        jobs.answer("job-1", emptyList())
+        advanceUntilIdle()
+
+        assertEquals("The sync server restarted before the answer was done", vm.state.value.error)
+        assertNull(repo.observeGlobalMessages().first().single().pendingAnswer)
+        jobs.failure = null
+        vm.retryLast()
+        advanceUntilIdle()
+        jobs.answer("job-2", listOf("ok"))
+        advanceUntilIdle()
+        assertEquals("ok", vm.state.first { it.messages.size == 2 }.messages.last().content)
+    }
+
+    @Test
+    fun jobs_notRunByTheServer_theAnswerComesDirectly() = runTest(dispatcher) {
+        planning()
+        val jobs = FakeJobs()
+        val direct = FakeChatClient(listOf("direct answer"))
+        val vm = vm(direct, jobs = runner(jobs))
+
+        vm.ask("What happened with the Kowalski contract?")
+        advanceUntilIdle()
+
+        assertEquals("direct answer", vm.state.first { it.messages.size == 2 }.messages.last().content)
+        assertTrue(jobs.started.isEmpty())
+    }
+
+    /** The sync server's jobs: each answers once [answer] is called for it. */
+    private class FakeJobs : LlmJobs {
+        val started = mutableListOf<List<LlmMessage>>()
+        val cancelled = mutableListOf<String>()
+        var failure: Throwable? = null
+        private val answers = mutableMapOf<String, CompletableDeferred<List<String>>>()
+
+        fun answer(id: String, pieces: List<String>) {
+            answers.getOrPut(id) { CompletableDeferred() }.complete(pieces)
+        }
+
+        override suspend fun start(messages: List<LlmMessage>): String {
+            started += messages
+            return "job-${started.size}"
+        }
+
+        override fun follow(id: String): Flow<String> = flow {
+            val pieces = answers.getOrPut(id) { CompletableDeferred() }.await()
+            failure?.let { throw it }
+            pieces.forEach { emit(it) }
+        }
+
+        override suspend fun cancel(id: String) {
+            cancelled += id
+        }
     }
 
     private class FakeChatClient(private val tokens: List<String>, var error: Throwable? = null) : ChatClient {

@@ -118,6 +118,7 @@ class SettingsRepository(
             val offer = next.serverOffer
             putBoolean(KEY_SERVER_OFFER, offer != null)
             putOrRemove(KEY_SERVER_OFFER_LLM_MODEL, offer?.llm?.model)
+            putBoolean(KEY_SERVER_OFFER_LLM_JOBS, offer?.llm?.jobs == true)
             putOrRemove(KEY_SERVER_OFFER_ASR_MODEL, offer?.transcription?.model)
             putOrRemove(KEY_SERVER_OFFER_DECISION_MODEL, offer?.decision?.model)
             putLong(KEY_SERVER_OFFER_FETCHED_AT, offer?.fetchedAt ?: 0L)
@@ -247,6 +248,20 @@ class SettingsRepository(
         }
     }
 
+    /**
+     * Where language-model jobs run (issue #179): the sync server's jobs
+     * path with the sync key, and the server's model. Only meaningful
+     * while [AppSettings.llmJobsInUse].
+     */
+    fun llmJobsConfig(): LlmConfig {
+        val s = _settings.value
+        return LlmConfig(
+            baseUrl = s.syncServerUrl + SERVER_JOBS_PATH,
+            apiKey = syncKey(),
+            model = s.llmModelInUse
+        )
+    }
+
     /** The transcription server in use (issue #94), like [llmConfig]. */
     fun asrConfig(): ServerAsrConfig {
         val s = _settings.value
@@ -274,7 +289,9 @@ class SettingsRepository(
     private fun loadOffer(): ServerOffer? {
         if (!prefs.getBoolean(KEY_SERVER_OFFER, false)) return null
         return ServerOffer(
-            llm = prefs.getString(KEY_SERVER_OFFER_LLM_MODEL, null)?.let(::OfferedService),
+            llm = prefs.getString(KEY_SERVER_OFFER_LLM_MODEL, null)?.let { model ->
+                OfferedService(model, jobs = prefs.getBoolean(KEY_SERVER_OFFER_LLM_JOBS, false))
+            },
             transcription = prefs.getString(KEY_SERVER_OFFER_ASR_MODEL, null)?.let(::OfferedService),
             decision = prefs.getString(KEY_SERVER_OFFER_DECISION_MODEL, null)?.let(::OfferedService),
             fetchedAt = prefs.getLong(KEY_SERVER_OFFER_FETCHED_AT, 0L)
@@ -444,6 +461,7 @@ class SettingsRepository(
         const val KEY_ASR_SOURCE = "asrSource"
         const val KEY_SERVER_OFFER = "serverOffer"
         const val KEY_SERVER_OFFER_LLM_MODEL = "serverOfferLlmModel"
+        const val KEY_SERVER_OFFER_LLM_JOBS = "serverOfferLlmJobs"
         const val KEY_SERVER_OFFER_ASR_MODEL = "serverOfferAsrModel"
         const val KEY_SERVER_OFFER_DECISION_MODEL = "serverOfferDecisionModel"
         const val KEY_DECISION_BASE_URL = "decisionBaseUrl"

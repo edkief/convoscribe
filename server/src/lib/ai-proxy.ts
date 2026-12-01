@@ -1,4 +1,4 @@
-import { Agent, fetch as undiciFetch, type BodyInit as UndiciBody } from 'undici';
+import { Agent, fetch as undiciFetch, type BodyInit as UndiciBody, type Response as UndiciResponse } from 'undici';
 import { env } from './env';
 import { HttpError } from './http';
 
@@ -103,9 +103,8 @@ export async function proxyToUpstream<S extends Service>(
 
   const label = `${service}${path}`;
   const hasBody = body !== undefined || (req.method !== 'GET' && req.method !== 'HEAD' && req.body !== null);
-  let res;
-  try {
-    res = await undiciFetch(`${upstream.url}${path}`, {
+  const answered = forward(req, label, service, () =>
+    undiciFetch(`${upstream.url}${path}`, {
       method: req.method,
       headers,
       // The web stream undici's types name is the same class Node gives route handlers.
@@ -114,7 +113,32 @@ export async function proxyToUpstream<S extends Service>(
       signal: req.signal,
       redirect: 'manual',
       dispatcher: agent(),
-    });
+    }),
+  );
+  if (!streamsEvents(req, service, path)) return answered;
+
+  // A model may read a long prompt for minutes before it answers (#179):
+  // give it a moment to answer as usual, then commit to a stream of events
+  // and keep it alive until it does.
+  let timer: NodeJS.Timeout | undefined;
+  const early = await Promise.race([
+    answered,
+    new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), headerGraceMs))),
+  ]);
+  clearTimeout(timer);
+  if (early) return early.ok && early.body ? withKeepalive(early, req.signal) : early;
+  return lateEvents(answered, req.signal);
+}
+
+/**
+ * The upstream's answer to `call` as the caller gets it: the stream itself,
+ * an error the caller caused passed through, or a 502 with a code (detail
+ * in the log only).
+ */
+async function forward(req: Request, label: string, service: Service, call: () => Promise<UndiciResponse>): Promise<Response> {
+  let res;
+  try {
+    res = await call();
   } catch (err) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
     console.warn(`ai proxy: ${label}: upstream unreachable: ${describe(err)}`);
@@ -132,14 +156,126 @@ export async function proxyToUpstream<S extends Service>(
     return upstreamFailure('upstream_error');
   }
 
-  const out = new Headers({
-    // Next's gzip would buffer a stream of server-sent events.
-    'cache-control': 'no-store, no-transform',
-    'x-accel-buffering': 'no',
-  });
+  const out = new Headers(STREAM_HEADERS);
   const type = res.headers.get('content-type');
   if (type) out.set('content-type', type);
   return new Response(res.body as ReadableStream<Uint8Array> | null, { status: res.status, headers: out });
+}
+
+/** Headers that keep an answer streaming through: Next's gzip would buffer a stream of server-sent events. */
+const STREAM_HEADERS = { 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' };
+
+/** A chat completion whose answer comes as server-sent events: the caller asked for them. */
+function streamsEvents(req: Request, service: Service, path: string): boolean {
+  return service === 'llm' && path === '/chat/completions' && (req.headers.get('accept') ?? '').includes('text/event-stream');
+}
+
+const encoder = new TextEncoder();
+
+/** An SSE comment: every client ignores it, and every hop sees bytes move. */
+const KEEPALIVE = encoder.encode(': keepalive\n\n');
+
+/** How long a stream may stay silent before a keepalive is sent (#179). */
+const DEFAULT_KEEPALIVE_MS = 15_000;
+/** How long the upstream gets to answer before the caller is answered `200` with keepalives (#179). */
+const DEFAULT_HEADER_GRACE_MS = 10_000;
+
+let keepaliveMs = DEFAULT_KEEPALIVE_MS;
+let headerGraceMs = DEFAULT_HEADER_GRACE_MS;
+
+/** How long any streamed answer may stay silent before something is sent to keep it alive (#179). */
+export function keepaliveInterval(): number {
+  return keepaliveMs;
+}
+
+/**
+ * A stream that sends what `source` sends, after a keepalive, plus another
+ * whenever it has been silent for `keepaliveMs` between two lines. `source` is a promise
+ * when the upstream hasn't answered yet; keepalives are sent meanwhile.
+ * Cancelling the stream, or `signal`, cancels `source`.
+ */
+function keptAlive(source: Promise<ReadableStream<Uint8Array> | Uint8Array>, signal: AbortSignal): ReadableStream<Uint8Array> {
+  let timer: NodeJS.Timeout | undefined;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let closed = false;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      let lastSent = Date.now();
+      let atLineEnd = true;
+      const send = (chunk: Uint8Array) => {
+        if (closed) return;
+        controller.enqueue(chunk);
+        lastSent = Date.now();
+        if (chunk.length) atLineEnd = chunk[chunk.length - 1] === 0x0a;
+      };
+      const finish = (err?: unknown) => {
+        if (closed) return;
+        closed = true;
+        clearInterval(timer);
+        if (err) controller.error(err);
+        else controller.close();
+      };
+      // Next sends no headers before the first bytes: send some now, so
+      // every hop sees the answer begin however long the model takes.
+      send(KEEPALIVE);
+      timer = setInterval(
+        () => {
+          if (atLineEnd && Date.now() - lastSent >= keepaliveMs) send(KEEPALIVE);
+        },
+        Math.max(1, Math.min(1000, keepaliveMs / 4)),
+      );
+      signal.addEventListener('abort', () => {
+        void reader?.cancel().catch(() => {});
+        finish();
+      });
+      void (async () => {
+        try {
+          const ready = await source;
+          if (ready instanceof Uint8Array) {
+            send(ready);
+            return finish();
+          }
+          reader = ready.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) return finish();
+            if (value) send(value);
+          }
+        } catch (err) {
+          finish(signal.aborted ? undefined : err);
+        }
+      })();
+    },
+    cancel() {
+      closed = true;
+      clearInterval(timer);
+      return reader?.cancel();
+    },
+  });
+}
+
+/** `res`, an answered stream of events, with keepalives in its silences. */
+function withKeepalive(res: Response, signal: AbortSignal): Response {
+  return new Response(keptAlive(Promise.resolve(res.body!), signal), { status: res.status, headers: res.headers });
+}
+
+/**
+ * The caller's answer when the upstream is slow to answer at all: `200` and
+ * keepalives now, then the upstream's events, or its failure as an
+ * OpenAI-style error event, as the app reads one (`SseParser`).
+ */
+function lateEvents(answered: Promise<Response>, signal: AbortSignal): Response {
+  const source = answered.then(async (res) => {
+    if (res.ok && res.body) return res.body as ReadableStream<Uint8Array>;
+    const detail = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    const code = typeof detail?.error === 'string' ? detail.error : `http_${res.status}`;
+    const message = typeof detail?.error === 'object' && detail.error !== null ? detail.error : { code, message: `The language model failed (${code})` };
+    return encoder.encode(`data: ${JSON.stringify({ error: message })}\n\n`);
+  });
+  return new Response(keptAlive(source, signal), {
+    status: 200,
+    headers: { ...STREAM_HEADERS, 'content-type': 'text/event-stream' },
+  });
 }
 
 /** A 502 a device can't mistake for its own key being refused. */
@@ -153,10 +289,12 @@ function describe(err: unknown): string {
   return `${err.message}${cause}`;
 }
 
-/** Drop the shared connection pool, with an optional shorter timeout (tests only). */
-export async function resetAiProxy(options: { timeoutMs?: number } = {}) {
+/** Drop the shared connection pool, with optional shorter timeouts (tests only). */
+export async function resetAiProxy(options: { timeoutMs?: number; keepaliveMs?: number; headerGraceMs?: number } = {}) {
   const old = dispatcher;
   dispatcher = undefined;
   timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  keepaliveMs = options.keepaliveMs ?? DEFAULT_KEEPALIVE_MS;
+  headerGraceMs = options.headerGraceMs ?? DEFAULT_HEADER_GRACE_MS;
   await old?.close();
 }

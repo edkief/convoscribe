@@ -5,7 +5,9 @@ import { authed } from '@/lib/http';
 /**
  * What this server offers a connected device (#93): its language model,
  * transcription and decision service (#101), each `{ model }` (null when
- * the operator names none) or null when not offered. Devices reach them at the fixed /api/ai/v1 paths
+ * the operator names none) or null when not offered; the language model's
+ * also says `jobs: true`, as it runs jobs at /api/ai/v1/jobs (#179).
+ * Devices reach them at the fixed /api/ai/v1 paths
  * on this server; no upstream address or key is ever sent. An older server
  * answers 404 here, meaning it offers nothing. A service the user was not
  * given (#145) is not offered to them; every user may ask, sync or not.
@@ -17,6 +19,11 @@ export async function GET(req: Request) {
       const upstream = services.has(service) ? upstreamOf(service) : null;
       return upstream ? { model: upstream.model ?? null } : null;
     };
-    return Response.json({ llm: offer('llm'), transcription: offer('asr'), decision: offer('decision') }, { headers: { 'cache-control': 'no-store' } });
+    // The language model also runs jobs (#179) that outlive a request.
+    const llm = offer('llm');
+    return Response.json(
+      { llm: llm && { ...llm, jobs: true }, transcription: offer('asr'), decision: offer('decision') },
+      { headers: { 'cache-control': 'no-store' } },
+    );
   });
 }

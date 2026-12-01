@@ -164,7 +164,7 @@ fun SessionScreen(
                 SummaryViewModel(
                     sessionId = sessionId,
                     repository = container.sessionRepository,
-                    chatClient = container.chatClient,
+                    chatClient = container.summaryChatClient,
                     settings = container.settingsRepository,
                     templates = container.summaryTemplates,
                     markNotes = container.markNotesWriter,
