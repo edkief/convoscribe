@@ -24,10 +24,10 @@ roborazzi = "1.40.1"
 markdownRenderer = "0.28.0"
 # Java API only: the native runtime is sherpa-onnx's libonnxruntime.so (1.29.0, Microsoft's onnxruntime-android-qnn build with the QNN provider), see app/build.gradle.kts.
 onnxruntime = "1.29.0"
-# Whisper on the GPU (issue #184): the Java Interpreter and its GPU delegate. Since #190 the
-# build can read LiteRT 2.x's Kotlin API (CompiledModel); moving to it is a migration, as 2.x
-# reuses the `litert` coordinate.
-litert = "1.4.2"
+# Whisper on the GPU (issue #184), through LiteRT 2.x's Kotlin CompiledModel API since #186
+# (needs Kotlin 2.4, #190). `litert` brings `litert-api`; `litert-gpu` is only the native GPU
+# accelerator (2.x has no GpuDelegate or litert-gpu-api).
+litert = "2.4.1"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -64,7 +64,6 @@ onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android"
 onnxruntime-desktop = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
-litert-gpu-api = { module = "com.google.ai.edge.litert:litert-gpu-api", version.ref = "litert" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
