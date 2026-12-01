@@ -33,8 +33,8 @@ android {
         applicationId = "com.convoscribe"
         minSdk = 29
         targetSdk = 35
-        versionCode = 41
-        versionName = "0.34.0"
+        versionCode = 42
+        versionName = "0.34.1"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
