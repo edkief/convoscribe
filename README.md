@@ -1189,6 +1189,43 @@ loaded for each recording and released afterwards.
   without a new check. To compare the two on one phone, run Engine check
   → *Check Whisper* with the switch on, then off; the report's
   `--- Whisper ---` block has `runsOn`, `cpuChosen` and the RTF.
+  Since #184 the switch is the *Run Whisper on* choice below, and an old
+  *Run Whisper on the CPU* reads as *CPU*.
+- **On the GPU** (#184, experimental), on any chip: *Run Whisper on* →
+  *GPU*, then *Download Whisper for the GPU* (about 1.73 GB). The app
+  runs Whisper Large-v3-Turbo converted for LiteRT (fp16 weights, fixed
+  shapes, the same encoder/decoder interface as Qualcomm's NPU build, so
+  the same greedy decoder drives both) through LiteRT 1.4.2's GPU
+  delegate; only the decoder's two embedding lookups stay on the CPU. The
+  first load compiles the model for the phone's GPU and caches it. If
+  LiteRT does not support the GPU, or loading or decoding fails, the
+  failure is recorded and Whisper falls back to the NPU (when verified)
+  or the CPU for that call and the next ones; choosing *GPU* again
+  retries. Engine check → *Check Whisper* times the GPU while it is
+  chosen (`engine: whisper-gpu`; the report also has `processor`,
+  `gpuDownloaded` and `gpuFailed`), and its result decides whether
+  recordings use it. Its speed is not measured on any phone yet.
+
+**Run Whisper on** (#183, #184) picks NPU (only on a chip with an NPU
+build), GPU or CPU; nothing chosen means the NPU once it is verified,
+otherwise the CPU. Each processor has its own download. Not backed up.
+
+**Why no Google Tensor NPU** (#184): LiteRT reaches Tensor's NPU only
+for the G5 and G6 (Pixel 10 and 11), through a Tensor SDK in sign-up
+beta, with ahead-of-time compiled models delivered through Google Play;
+ConvoScribe is installed from GitHub releases. The GPU path covers the
+Tensor G4 (Pixel 9a) and every other phone instead.
+
+**Making the GPU build**: `bash scripts/convert-whisper-litert.sh`
+converts `openai/whisper-large-v3-turbo` (about 14 GB of memory; the
+Python environment goes under `$CONVOSCRIBE_TOOLCHAIN`), checks the
+result transcribes the sample clip exactly as transformers does, and
+writes `encoder.tflite`, `decoder.tflite`, `metadata.json`, a model card
+and `SHA256SUMS` to `dist/whisper-litert/`, printing the sizes
+`ModelCatalog.WHISPER_GPU` lists. Those files are uploaded as they are
+(one download per file, no archive); `WHISPER_GPU_BASE` points at them.
+LiteRT 2.x is not used: its Kotlin API is built with Kotlin 2.4, which
+this project's Kotlin 2.0 cannot read.
 
 ### Live Whisper (experimental)
 
@@ -1401,7 +1438,11 @@ same list with each model name + licence + source URL.
 - **Whisper-Large-V3-Turbo for Qualcomm devices** (optional, the NPU
   build) — Apache-2.0, https://huggingface.co/qualcomm/Whisper-Large-V3-Turbo
   (Qualcomm AI Hub Models v0.67.0).
+- **Whisper Large-v3-Turbo for the GPU** (optional, #184) — MIT, OpenAI's
+  model converted for LiteRT by `scripts/convert-whisper-litert.sh`.
 - **sherpa-onnx** — Apache-2.0, https://github.com/k2-fsa/sherpa-onnx.
+- **LiteRT 1.4.2 and its GPU delegate** — Apache-2.0,
+  https://github.com/google-ai-edge/LiteRT.
 - **Qualcomm AI Runtime (QAIRT) 2.51 QNN libraries**
   (`libQnnHtp.so`, `libQnnHtpPrepare.so`, `libQnnSystem.so`,
   `libQnnHtpV{68,69,73,75,79,81,85}{Skel,Stub}.so`) — redistributed
