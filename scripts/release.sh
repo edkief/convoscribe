@@ -7,7 +7,8 @@
 #            "chore(release): vX.Y.Z", tag vX.Y.Z, push both atomically.
 #   publish  (run by Tekton on the vX.Y.Z tag push, or locally on a
 #            checkout of the tag) ask an OpenAI-compatible LLM for release
-#            notes written from the git log since the previous v* tag, run
+#            notes written from the git log since the previous published
+#            GitHub release (not merely the previous v* tag), run
 #            the verify gate, build the release APK (signed with the shared
 #            debug keystore until issue #16) and `gh release create` with the
 #            APK and its sha256.
@@ -219,6 +220,26 @@ fetch_origin() {
   fi
 }
 
+# previous_release REV: the newest vX.Y.Z tag reachable from REV that has a
+# published (non-draft) GitHub release, so a tag whose publish failed (say
+# v0.36.0, rate-limited by Maven Central) is not taken as what users have
+# and its commits stay in the next release's notes. Falls back to the newest
+# reachable tag, with a warning, when the releases cannot be listed.
+previous_release() {
+  local rev="$1" published tag
+  if ! published=$(gh release list --limit 200 --exclude-drafts --json tagName --jq '.[].tagName' 2>/dev/null); then
+    log "Warning: cannot list GitHub releases; taking the newest tag as the previous release." >&2
+    git describe --tags --abbrev=0 --match "$TAG_GLOB" "$rev" 2>/dev/null || true
+    return 0
+  fi
+  while IFS= read -r tag; do
+    if grep -qxF -- "$tag" <<<"$published"; then
+      echo "$tag"
+      return 0
+    fi
+  done < <(git tag --merged "$rev" --list "$TAG_GLOB" --sort=-v:refname)
+}
+
 # version_gt A B: true when A > B in version order.
 version_gt() {
   [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" ]]
@@ -419,12 +440,12 @@ publish() {
     || die "$tag does not match versionName $current_name in $GRADLE_FILE; tag the commit 'release.sh prepare' made."
 
   # The previous release, looked up from the parent: at the tag itself,
-  # describe would return the tag being published.
+  # the tag being published would be found.
   local prev_tag=""
   if [[ "$untagged" == true ]]; then
-    prev_tag=$(git describe --tags --abbrev=0 --match "$TAG_GLOB" HEAD 2>/dev/null || true)
+    prev_tag=$(previous_release HEAD)
   elif git rev-parse --verify --quiet HEAD^ >/dev/null; then
-    prev_tag=$(git describe --tags --abbrev=0 --match "$TAG_GLOB" HEAD^ 2>/dev/null || true)
+    prev_tag=$(previous_release HEAD^)
   fi
 
   if [[ "$dry_run" == false ]] && gh release view "$tag" >/dev/null 2>&1; then
