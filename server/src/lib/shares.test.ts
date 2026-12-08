@@ -141,6 +141,23 @@ describe('shares (#195)', () => {
   });
 });
 
+describe('shared with me (#195)', () => {
+  it('lists a session reached through several links once, through the one opened last', async () => {
+    await pushManifest('alice', sessionManifest('s1', { title: 'Stand-up' }));
+    await pushManifest('carol', sessionManifest('s1', { title: 'Carol’s' }));
+    const a = await createShare('alice', 's1', OPTIONS);
+    const b = await createShare('alice', 's1', { includeAudio: false, allowQuestions: false });
+    const c = await createShare('carol', 's1', OPTIONS);
+    await openShare(a.token, 'bob', new Date(1_000));
+    await openShare(c.token, 'bob', new Date(2_000));
+    await openShare(b.token, 'bob', new Date(3_000));
+    expect((await sharedWithMe('bob')).map((s) => [s.owner, s.token])).toEqual([
+      ['alice', b.token],
+      ['carol', c.token],
+    ]);
+  });
+});
+
 describe('originOf (#195)', () => {
   it('prefers what the reverse proxy forwarded', () => {
     expect(originOf(new Headers({ host: 'internal:3000' }), 'http://internal:3000/x')).toBe('http://internal:3000');

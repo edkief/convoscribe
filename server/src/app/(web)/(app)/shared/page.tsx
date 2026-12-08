@@ -70,7 +70,7 @@ export default async function SharedPage() {
 
       <section className="share-section" aria-labelledby="shared-by-you">
         <h2 id="shared-by-you">Shared by you</h2>
-        <OwnShareList initial={made.map((share) => shareJson(share, origin))} />
+        <OwnShareList initial={made.map((share) => ({ ...shareJson(share, origin), createdLabel: date(share.createdAt) }))} />
       </section>
     </div>
   );

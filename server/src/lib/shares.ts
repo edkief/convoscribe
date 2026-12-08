@@ -177,12 +177,17 @@ export type SharedWithMe = {
   lastOpenedAt: number;
 };
 
-/** The shares `viewer` has opened that still open, the most recently opened first. */
+/**
+ * The sessions shared with `viewer` through links they opened that still
+ * open, the most recently opened first. A session reached through several
+ * links is listed once, through the one opened last.
+ */
 export async function sharedWithMe(viewer: string): Promise<SharedWithMe[]> {
   const rows = await db()
     .select({
       token: shares.token,
       owner: shares.owner,
+      syncId: shares.syncId,
       title: sessionIndex.title,
       recordedAt: sessionIndex.createdAt,
       durationMs: sessionIndex.durationMs,
@@ -195,11 +200,19 @@ export async function sharedWithMe(viewer: string): Promise<SharedWithMe[]> {
     .leftJoin(sessionIndex, and(eq(sessionIndex.owner, shares.owner), eq(sessionIndex.syncId, shares.syncId)))
     .where(and(eq(shareViews.viewer, viewer), sql`${shares.owner} <> ${viewer}`))
     .orderBy(desc(shareViews.lastOpenedAt), desc(shares.id));
-  return rows.map((row) => ({
-    ...row,
-    sharedAt: row.sharedAt.getTime(),
-    lastOpenedAt: row.lastOpenedAt.getTime(),
-  }));
+  const seen = new Set<string>();
+  return rows
+    .filter(({ owner, syncId }) => {
+      const key = JSON.stringify([owner, syncId]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map(({ syncId: _syncId, ...row }) => ({
+      ...row,
+      sharedAt: row.sharedAt.getTime(),
+      lastOpenedAt: row.lastOpenedAt.getTime(),
+    }));
 }
 
 /** The path a share opens at. */

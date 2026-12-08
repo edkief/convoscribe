@@ -15,6 +15,8 @@ export type ShareItem = {
   createdAt: number;
   viewers: number;
   available: boolean;
+  /** When it was made, formatted on the server, so the page hydrates with the same text. */
+  createdLabel?: string;
 };
 
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -65,7 +67,7 @@ export function ShareRow({ share, showTitle, onRevoked }: { share: ShareItem; sh
         )}
         <span>{shareSummary(share)}</span>
         <span className="muted">
-          Made {shortDate(share.createdAt)} · opened by {share.viewers} {share.viewers === 1 ? 'person' : 'people'}
+          Made {share.createdLabel ?? shortDate(share.createdAt)} · opened by {share.viewers} {share.viewers === 1 ? 'person' : 'people'}
           {!share.available && ' · session in the trash, link not opening'}
         </span>
         {copied === false && (
