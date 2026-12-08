@@ -66,7 +66,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<'/
       audio
       actions={
         <>
-          {sharingOffered() && <ShareButton syncId={syncId} hasAudio={!!view.audio} />}
+          {sharingOffered() && <ShareButton syncId={syncId} hasAudio={!!view.audio} questions={!!upstreamOf('llm')} />}
           <DeleteSession syncId={syncId} revision={meta.revision} title={view.title} />
         </>
       }

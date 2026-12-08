@@ -26,6 +26,9 @@ export type ModelActions = {
   suggestTitle: boolean;
 };
 
+/** A viewer's own Q&A on a shared session (#196). */
+export type SharedQa = { token: string; ask: boolean; mine: Message[] };
+
 /** No model actions at all: a read-only page. */
 export const NO_MODEL: ModelActions = { summarise: null, assist: null, pointCheck: null, ask: false, suggestTitle: false };
 
@@ -47,6 +50,8 @@ type Props = {
   /** A line under the header, such as who shared the session. */
   banner?: ReactNode;
   model: ModelActions;
+  /** On a shared session (#196): the viewer's own questions, and whether they may ask more. */
+  sharedQa?: SharedQa | null;
   search: { line?: string | string[]; tab?: string | string[]; earlier?: string | string[] };
 };
 
@@ -55,7 +60,7 @@ type Props = {
  * marks and questions, with the recording in a player the transcript
  * follows. The owner's page edits it; a shared one (#195) only shows it.
  */
-export async function SessionDetail({ syncId, revision, view, editable, newer, back, base, audio, actions, banner, model, search }: Props) {
+export async function SessionDetail({ syncId, revision, view, editable, newer, back, base, audio, actions, banner, model, sharedQa, search }: Props) {
   const { zone, locale } = await pageLocale();
   const when = (ms: number | null) => (ms !== null ? formatDateTime(ms, zone, locale) : null);
 
@@ -76,7 +81,7 @@ export async function SessionDetail({ syncId, revision, view, editable, newer, b
     { href: `${base}/transcript/srt`, label: 'Subtitles', detail: 'SRT' },
     { href: `${base}/transcript/vtt`, label: 'Subtitles', detail: 'WebVTT' },
   ];
-  const tabs = panels(view, when, tones, earlier === '1', editable, model.summarise, { syncId, ask: model.ask }, model.assist, model.pointCheck);
+  const tabs = panels(view, when, tones, earlier === '1', editable, model.summarise, { syncId, ask: model.ask }, model.assist, model.pointCheck, sharedQa ?? null);
 
   return (
     <SessionEditor syncId={syncId} revision={revision} editable={editable}>
@@ -172,6 +177,7 @@ function panels(
   qa: { syncId: string; ask: boolean },
   assist: { syncId: string } | null,
   pointCheck: { syncId: string } | null,
+  sharedQa: SharedQa | null,
 ): Tab[] {
   const tabs: Tab[] = [];
   const summaries = [...view.summaries].reverse();
@@ -223,7 +229,25 @@ function panels(
       content: <MarkList marks={view.marks} write={assist} />,
     });
   }
-  if (view.questions.length || qa.ask) {
+  if (sharedQa && (sharedQa.ask || sharedQa.mine.length || view.questions.length)) {
+    // A viewer's own questions first; the owner's stay readable below them (#196).
+    tabs.push({
+      id: 'questions',
+      label: 'Q&A',
+      count: sharedQa.mine.filter((m) => m.role === 'USER').length || undefined,
+      content: (
+        <>
+          <QaPanel syncId={qa.syncId} questions={sharedQa.mine} ask={sharedQa.ask} shared={{ token: sharedQa.token }} />
+          {view.questions.length > 0 && (
+            <details className="earlier">
+              <summary>The owner’s questions ({view.questions.filter((m) => m.role === 'USER').length})</summary>
+              <QaPanel syncId={qa.syncId} questions={view.questions} ask={false} />
+            </details>
+          )}
+        </>
+      ),
+    });
+  } else if (view.questions.length || qa.ask) {
     tabs.push({
       id: 'questions',
       label: 'Q&A',
