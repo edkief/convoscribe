@@ -3535,6 +3535,41 @@ recording. Use two browsers (or a private window) so both stay signed in.
 - Step 12: Carol sees none of Bob's questions. Alice's *Q&A* tab shows only
   her own. After revoking, Bob's link is *not found*.
 
+## 77. Share a link from the app (issue #197)
+
+Use a phone signed in to a sync server behind authz-proxy (see §66), with
+sync on, and a second user who can sign in to the web app.
+
+**Steps**
+
+1. Open a conversation that hasn't synced yet (record one with the network
+   off), and open the session menu.
+2. Turn the network on and wait for sync, then open the menu again. Choose
+   *Share link…*.
+3. Choose *Everything except the recording*, tick *Viewers may ask
+   questions*, and *Make link and send*. Pick *Copy* in the share sheet.
+4. Open the copied link in a browser signed in as the second user.
+5. Back in the app, open *Share link…* again. *Send or copy* the link.
+   Then *Revoke* it, and confirm.
+6. Reload the link in the browser.
+7. Turn the network off and try *Make link and send*.
+8. Connect the app to a server in `api-key` mode and open a synced
+   conversation's menu.
+
+**Expected**
+
+- Step 1: there's no *Share link…*.
+- Step 2: the dialog lists no links yet.
+- Step 3: the share sheet opens with the link (`…/s/` and 43 characters).
+- Step 4: the conversation opens read-only, without the recording, with a
+  question field on the *Q&A* tab.
+- Step 5: the link is listed as *Transcript, no recording · questions
+  allowed*, opened by 1 person. After *Revoke* it leaves the list.
+- Step 6: *not found*.
+- Step 7: *The sync server couldn’t be reached. Try again.*, and nothing
+  changes.
+- Step 8: there's no *Share link…*.
+
 ## Troubleshooting
 
 ### 1. QNN errors (DSP not reachable)
