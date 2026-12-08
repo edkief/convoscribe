@@ -80,6 +80,7 @@ import com.convoscribe.recording.RetranscribeState
 import com.convoscribe.recording.RetranscribeTarget
 import com.convoscribe.service.RecordingService
 import com.convoscribe.settings.SpeakerIdMode
+import com.convoscribe.sync.SyncClient
 import com.convoscribe.ui.actions.ActionItemIntents
 import com.convoscribe.ui.asString
 import com.convoscribe.ui.components.ConfirmDialog
@@ -186,6 +187,32 @@ fun SessionScreen(
             }
         }
     )
+    // Links to the synced session on the sync server (issue #197).
+    val shareLinkVm: ShareLinkViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                ShareLinkViewModel(
+                    syncId = container.sessionRepository.observeSession(sessionId).map { it?.syncId },
+                    synced = container.sessionRepository.observeSynced(),
+                    api = {
+                        val settings = container.settingsRepository
+                        val url = settings.settings.value.syncServerUrl
+                        if (url.isBlank()) null else SyncClient(container.syncHttpClient, url, settings.syncKey())
+                    }
+                )
+            }
+        }
+    )
+    val shareLinkState by shareLinkVm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(shareLinkVm) {
+        shareLinkVm.sendLink.collect { url ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, url)
+            }
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.share_link_chooser)))
+        }
+    }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val summaryState by summaryVm.state.collectAsStateWithLifecycle()
     val askState by askVm.state.collectAsStateWithLifecycle()
@@ -383,6 +410,15 @@ fun SessionScreen(
                 }
             },
             onPickFolder = { pickExportFolder.launch(null) }
+        ),
+        shareLink = ShareLinkUi(
+            state = shareLinkState,
+            hasAudio = playerState.ready,
+            onOpen = shareLinkVm::load,
+            onCreate = shareLinkVm::create,
+            onSend = shareLinkVm::send,
+            onRevoke = shareLinkVm::revoke,
+            onClose = shareLinkVm::dismissError
         ),
         notFound = state.notFound,
         summaryState = summaryState,
@@ -648,7 +684,8 @@ internal fun SessionBody(
     replacedTitle: String? = null,
     onRestoreTitle: () -> Unit = {},
     export: ExportUi = ExportUi(),
-    initialExportOpen: Boolean = false
+    initialExportOpen: Boolean = false,
+    shareLink: ShareLinkUi = ShareLinkUi()
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -671,6 +708,7 @@ internal fun SessionBody(
     var removeCleaningOpen by remember { mutableStateOf(false) }
     var tagsOpen by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(initialExportOpen) }
+    var shareLinkOpen by remember { mutableStateOf(false) }
     ScreenScaffold(
         title = title,
         onBack = onBack,
@@ -751,6 +789,15 @@ internal fun SessionBody(
                         exportOpen = true
                     }
                 )
+                if (shareLink.state.available && !notFound) {
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.session_overflow_share_link)) },
+                        onClick = {
+                            overflowExpanded = false
+                            shareLinkOpen = true
+                        }
+                    )
+                }
                 val canDiarize = status != SessionStatus.DIARIZING &&
                     status != SessionStatus.RECORDING &&
                     retranscribe.progress == null &&
@@ -1010,6 +1057,15 @@ internal fun SessionBody(
                 }
             ),
             onDismiss = { exportOpen = false }
+        )
+    }
+    if (shareLinkOpen) {
+        ShareLinkDialog(
+            ui = shareLink,
+            onDismiss = {
+                shareLinkOpen = false
+                shareLink.onClose()
+            }
         )
     }
     if (tagsOpen) {

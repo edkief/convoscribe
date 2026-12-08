@@ -1111,4 +1111,34 @@
     <string name="settings_server_own_none">Not set up</string>
     <string name="disclosure_expanded">Expanded</string>
     <string name="disclosure_collapsed">Collapsed</string>
+    <!-- Share link (issue #197) -->
+    <string name="session_overflow_share_link">Share link…</string>
+    <string name="share_link_title">Share link</string>
+    <string name="share_link_explain">Anyone signed in to your sync server who has the link can read this conversation. They can’t change it. Revoke a link to cut them off.</string>
+    <string name="share_link_with_audio">Everything, with the recording</string>
+    <string name="share_link_without_audio">Everything except the recording</string>
+    <string name="share_link_questions">Viewers may ask questions (needs the server’s language model; only the viewer sees them)</string>
+    <string name="share_link_create">Make link and send</string>
+    <string name="share_link_working">Working…</string>
+    <string name="share_link_loading">Loading the links…</string>
+    <string name="share_link_existing">Links to this conversation</string>
+    <string name="share_link_kind_audio">Transcript and recording</string>
+    <string name="share_link_kind_audio_questions">Transcript and recording · questions allowed</string>
+    <string name="share_link_kind_text">Transcript, no recording</string>
+    <string name="share_link_kind_text_questions">Transcript, no recording · questions allowed</string>
+    <string name="share_link_made">Made %1$s · %2$s</string>
+    <plurals name="share_link_viewers">
+        <item quantity="one">opened by %d person</item>
+        <item quantity="other">opened by %d people</item>
+    </plurals>
+    <string name="share_link_in_trash">in the server’s trash, not opening</string>
+    <string name="share_link_send">Send or copy</string>
+    <string name="share_link_revoke">Revoke</string>
+    <string name="share_link_keep">Keep</string>
+    <string name="share_link_revoke_confirm">Revoke this link?</string>
+    <string name="share_link_done">Done</string>
+    <string name="share_link_chooser">Share link</string>
+    <string name="share_link_error_offline">The sync server couldn’t be reached. Try again.</string>
+    <string name="share_link_error_not_on_server">The server doesn’t have this conversation, or no longer shares it.</string>
+    <string name="share_link_error_failed">That didn’t work. Try again.</string>
 </resources>
