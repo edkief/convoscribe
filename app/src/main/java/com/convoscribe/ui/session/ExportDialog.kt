@@ -180,7 +180,7 @@ internal fun ExportDialog(ui: ExportUi, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, role: Role, onClick: () -> Unit, enabled: Boolean = true) {
+internal fun ChoiceRow(label: String, selected: Boolean, role: Role, onClick: () -> Unit, enabled: Boolean = true) {
     val modifier = if (role == Role.Checkbox) {
         Modifier.toggleable(value = selected, enabled = enabled, role = role, onValueChange = { onClick() })
     } else {

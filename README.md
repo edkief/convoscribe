@@ -545,6 +545,16 @@ brings them to your other devices.
     and the other Western European languages; common symbols outside them
     get a stand-in (→ becomes `->`), emoji are left out and other scripts
     print as `?`. Markdown, Word and JSON keep every character.
+- **Share a link to a conversation** (issues #195, #197) from the session
+  menu (*Share link…*), once the conversation has synced to a sync server
+  that offers sharing (one behind authz-proxy, with several users). The
+  link opens a read-only copy in the server's web app for anyone signed in
+  to it. Choose whether it includes the recording, and whether viewers may
+  ask questions about it, answered by the server's language model and seen
+  only by the viewer who asked. The link goes to the share sheet, where it
+  can also be copied. The same dialog lists the conversation's links,
+  each with how many people opened it, to send again or revoke. The server
+  keeps the links; see the server README, *Sharing a session*.
 - **Designed for phones and e-ink.** A teal design system (colours,
   type, shapes and spacing in `ui/theme/`) with light and dark
   themes, and an **E-ink** display mode — black on white, flat

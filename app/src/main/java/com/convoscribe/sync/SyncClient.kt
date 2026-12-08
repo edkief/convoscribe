@@ -77,6 +77,39 @@ sealed interface PushResult {
 }
 
 /**
+ * A link to a synced session (issue #195), as the sync server lists it:
+ * [url] opens a read-only copy for other users signed in to that server.
+ * [available] is false while the session is in the server's trash.
+ */
+@Serializable
+data class ShareLink(
+    val id: String,
+    val syncId: String,
+    val title: String? = null,
+    val url: String,
+    val includeAudio: Boolean,
+    val allowQuestions: Boolean = false,
+    val createdAt: Long,
+    val viewers: Int = 0,
+    val available: Boolean = true
+)
+
+/** The sync server's share links (issues #195, #197), for one session's links on this device. */
+interface ShareApi {
+    /** Whether the server offers sharing: only with several users, and to a user given sync. */
+    suspend fun sharingOffered(): Boolean
+
+    /** The links to session [syncId], the newest first. */
+    suspend fun shares(syncId: String): List<ShareLink>
+
+    /** A new link to session [syncId]; a [SyncException] with code 404 when the server doesn't have it. */
+    suspend fun createShare(syncId: String, includeAudio: Boolean, allowQuestions: Boolean): ShareLink
+
+    /** Revoke link [id]; revoking one already gone is not an error. */
+    suspend fun revokeShare(id: String)
+}
+
+/**
  * Talks to the sync server's `/api/sync/v1` routes (issue #68) with
  * `Authorization: Bearer` [apiKey], as [com.convoscribe.asr.server.ServerTranscriber]
  * does for the transcription server. Unexpected answers and network
@@ -86,7 +119,7 @@ class SyncClient(
     private val http: OkHttpClient,
     serverUrl: String,
     private val apiKey: String
-) {
+) : ShareApi {
     private val base = serverUrl.trim().trimEnd('/') + "/api/sync/v1"
 
     /** Whether the server already stores the blob [sha256]. */
@@ -208,6 +241,34 @@ class SyncClient(
         }
     }
 
+    override suspend fun sharingOffered(): Boolean {
+        val response = call(request("config").get())
+        return when (response.code) {
+            200 -> json.decodeFromString(SharingOffer.serializer(), response.text).sharing
+            // A server from before #93 has no /config, and none before #195 offers sharing.
+            404 -> false
+            else -> throw unexpected(response)
+        }
+    }
+
+    override suspend fun shares(syncId: String): List<ShareLink> {
+        val response = call(request("shares?syncId=$syncId").get())
+        if (response.code != 200) throw unexpected(response)
+        return json.decodeFromString(ShareList.serializer(), response.text).shares
+    }
+
+    override suspend fun createShare(syncId: String, includeAudio: Boolean, allowQuestions: Boolean): ShareLink {
+        val body = json.encodeToString(NewShare.serializer(), NewShare(syncId, includeAudio, allowQuestions))
+        val response = call(request("shares").post(body.toRequestBody(JSON_TYPE)))
+        if (response.code != 201) throw unexpected(response)
+        return json.decodeFromString(ShareLink.serializer(), response.text)
+    }
+
+    override suspend fun revokeShare(id: String) {
+        val response = call(request("shares/$id").delete())
+        if (response.code != 204 && response.code != 404) throw unexpected(response)
+    }
+
     /** Where blob [sha256] downloads from, with Range support (#69); send [authHeaders] with it. */
     fun blobUrl(sha256: String): String = "$base/blobs/$sha256"
 
@@ -263,6 +324,15 @@ class SyncClient(
         }
         return SyncException("HTTP ${answer.code} from the sync server$hint: ${answer.text.take(300)}", answer.code)
     }
+
+    @Serializable
+    private data class SharingOffer(val sharing: Boolean = false)
+
+    @Serializable
+    private data class ShareList(val shares: List<ShareLink>)
+
+    @Serializable
+    private data class NewShare(val syncId: String, val includeAudio: Boolean, val allowQuestions: Boolean)
 
     @Serializable
     private data class UploadStarted(val id: String? = null, val exists: Boolean = false)
