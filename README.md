@@ -697,12 +697,10 @@ bash scripts/release.sh publish --notes-file my-notes.md    # skip the LLM
 ```
 
 The notes endpoint defaults to `http://llama-chat.llama:8080/v1`, model
-`llama-chat` (`LLM_BASE_URL`, `LLM_MODEL`). The script asks the model for
-little reasoning with `LLM_LOW_REASONING`, a JSON object merged into the
-request. By default it carries every known `chat_template_kwargs` switch
-(`reasoning_strength`, `enable_thinking`, `enable_reasoning`, `thinking`,
-`reasoning_effort`), so a model change behind llama-chat keeps working.
-Set it empty for servers that reject unknown fields. Reasoning counts
+`llama-chat` (`LLM_BASE_URL`, `LLM_MODEL`). The request carries no
+reasoning switch by default; `LLM_LOW_REASONING` adds a JSON object to it
+(a model's own switch, such as `{"chat_template_kwargs":{"enable_thinking":false}}`)
+when a model needs one. Reasoning counts
 against `LLM_MAX_TOKENS` (default 12000). In an interactive shell both halves
 ask before pushing or publishing (`--yes` skips the prompt).
 

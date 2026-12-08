@@ -71,16 +71,10 @@ Environment (publish):
                       unless --notes-file is given)
   LLM_BASE_URL        default http://llama-chat.llama:8080/v1
   LLM_MODEL           default llama-chat
-  LLM_LOW_REASONING   JSON object merged into the notes request to ask the
-                      model for little reasoning; every model has its own
-                      switch, as with the server's LLM_LOW_REASONING (#136).
-                      Default: the known chat_template_kwargs switches, so a
-                      new model behind llama-chat still finds its own:
-                      reasoning_strength none (Muse Glimmer), enable_thinking
-                      false (Qwen3, GLM), enable_reasoning false, thinking
-                      false (DeepSeek), reasoning_effort low (gpt-oss); a
-                      template ignores the ones it doesn't read. Set it empty
-                      for servers that reject unknown fields
+  LLM_LOW_REASONING   optional JSON object merged into the notes request,
+                      e.g. a model's switch for little reasoning, as with the
+                      server's LLM_LOW_REASONING (#136). Default: nothing
+                      extra; a template may refuse switches that conflict
   LLM_MAX_TOKENS      output budget for the notes, reasoning included
                       (default 12000)
   LLM_TIMEOUT         seconds to wait for the notes (default 900)
@@ -388,11 +382,10 @@ publish() {
 
   LLM_BASE_URL="${LLM_BASE_URL:-http://llama-chat.llama:8080/v1}"
   LLM_MODEL="${LLM_MODEL:-llama-chat}"
-  # Unset: the default switch. Set empty, or the old LLM_DISABLE_THINKING=0:
-  # send nothing extra.
-  local default_low_reasoning='{"chat_template_kwargs":{"reasoning_strength":"none","enable_thinking":false,"enable_reasoning":false,"thinking":false,"reasoning_effort":"low"}}'
-  [[ "${LLM_DISABLE_THINKING:-1}" == 0 ]] && default_low_reasoning=""
-  LLM_LOW_REASONING="${LLM_LOW_REASONING-$default_low_reasoning}"
+  # Nothing extra unless set: the switches once sent by default worked around
+  # one model, and llama-chat's current template refuses them together
+  # (HTTP 500, "Conflicting thinking settings"). It reasons briefly unasked.
+  LLM_LOW_REASONING="${LLM_LOW_REASONING:-}"
   LLM_MAX_TOKENS="${LLM_MAX_TOKENS:-12000}"
   LLM_TIMEOUT="${LLM_TIMEOUT:-900}"
 
@@ -732,10 +725,9 @@ def ask(messages):
         # A ceiling, not a target: it stops a looping model with a clear
         # message instead of running into LLM_TIMEOUT. The notes are at most
         # 12 bullets of about 40 words, under 1000 tokens; reasoning counts
-        # against the budget too, and a model whose switch we don't send
-        # (llama-chat ignores enable_thinking) reasoned past 3000 tokens on
-        # this prompt before writing a word. 12000 covers that at about
-        # 32 tokens/s on llama-chat, about 6 minutes, inside LLM_TIMEOUT.
+        # against the budget too: an earlier model behind llama-chat reasoned
+        # past 3000 tokens on this prompt before writing a word. 12000 covers
+        # that at about 32 tokens/s, about 6 minutes, inside LLM_TIMEOUT.
         "max_tokens": int(os.environ["LLM_MAX_TOKENS"]),
     }
     body.update(LOW_REASONING)
