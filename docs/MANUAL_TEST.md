@@ -3500,6 +3500,12 @@ recording. Use two browsers (or a private window) so both stay signed in.
    restore it from the trash, and as Bob open it again.
 9. Sign out as Bob and open the second link.
 10. On a server in `api-key` mode, open a session.
+11. On a server with a language model (#196), as Alice, make a link with
+    *Viewers may ask questions about it* ticked, after asking a question of
+    her own on the session page. As Bob, open it and ask two questions on the
+    *Q&A* tab, the second a follow-up (*and who agreed?*). Reload.
+12. As Carol (a third user), open the same link. Then, as Alice, reload her
+    session page, and revoke the link.
 
 **Expected**
 
@@ -3522,6 +3528,12 @@ recording. Use two browsers (or a private window) so both stay signed in.
 - Step 9: the proxy asks Bob to sign in, then the session opens.
 - Step 10: there's no *Share* button and no *Shared* link; `/shared` is *not
   found*.
+- Step 11: the answers stream in, and the follow-up builds on the first.
+  After the reload both rounds are still there, and Alice's question is
+  under *The owner's questions*. Through a link without the option, the
+  *Q&A* tab has no question field.
+- Step 12: Carol sees none of Bob's questions. Alice's *Q&A* tab shows only
+  her own. After revoking, Bob's link is *not found*.
 
 ## Troubleshooting
 

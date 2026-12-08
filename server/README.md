@@ -436,8 +436,16 @@ share routes answer `404`.
   request through it is `404`. A link to a session in the trash doesn't open,
   and opens again if the session is restored. Purging the session from the
   trash deletes its links.
-- **Questions.** Each link also stores whether viewers may ask questions
-  (`allowQuestions`). It takes effect with #196.
+- **Questions** (#196). Where the server offers a language model, *Share*
+  also offers *Viewers may ask questions about it*. Through such a link, a
+  viewer who was given the language model (#145) asks about the session from
+  the *Q&A* tab. Questions are answered as the owner's are (*Asking about a
+  session*), with the viewer's own earlier questions sent along. Each
+  viewer's questions and answers are kept for that viewer and link
+  (`share_messages`). They are never written to the session, so the owner,
+  their devices and other viewers don't see them. The owner's own Q&A stays
+  readable under *The owner's questions*. Revoking the link, or purging the
+  session, deletes them.
 
 ### Admin pages
 
@@ -699,6 +707,7 @@ actions the model they use; without it, `403 service_not_allowed`.
 | `DELETE /api/web/v1/shares/<id>` | | As `DELETE /api/sync/v1/shares/<id>` |
 | `GET /api/web/v1/shared/<token>/audio` | Any signed-in user; as the session's `audio` | The recording of a shared session (#195); `404` when the link leaves it out, is revoked, or its session is in the trash |
 | `GET /api/web/v1/shared/<token>/transcript/<format>` | Any signed-in user | The transcript of a shared session, as the session's `transcript` route |
+| `POST /api/web/v1/shared/<token>/questions` | A signed-in user given the language model; JSON `{"question"}`, up to 4000 characters | NDJSON: `{"text"}` with the answer so far, then `{"done":true}` once the question and answer are saved for this viewer (#196), or `{"error"}` (`empty_reply`, `upstream_*`). Before it starts, a JSON error: `403 questions_not_allowed` when the link doesn't allow questions, `403 service_not_allowed`, `404 not_offered` without a language model, `422 empty_transcript`, `400 invalid_body`; `404` for the owner, who asks on their own page |
 | `GET /api/web/v1/admin/users` | Admin | `200 {"users":[{"owner","sessions","trashed","bytes","quotaBytes","services","firstSeenAt","lastSeenAt"}]}`; `services` is null for a user on the default (#145) |
 | `PUT /api/web/v1/admin/users` | Admin. JSON `{"owner", "quotaBytes"?: n, "services"?: [...]}`, at least one of them: `quotaBytes` null for no limit, `services` a list of `sync`, `llm`, `asr`, `decision`, or null for the default (#145) | `200` with the same, `400 invalid_body` for an unknown service, `404 unknown_owner` for someone not seen |
 | `GET /api/web/v1/admin/status` | Admin | `200 {"postgres":{"ok","latencyMs"},"s3":{"ok","latencyMs"},"authzProxy","llm","asr","decision","storage":{"live","trash","unreferenced","uploads","total"}}`: `authzProxy` is `{"ok","latencyMs"}` in that mode, each upstream `{"ok","latencyMs","model"}`, and either null when not configured (#145); `storage` is null while Postgres is down |

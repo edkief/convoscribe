@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { coverageMinutes } from '@/lib/qa-prompt';
 import type { Message } from '@/lib/transcript-export';
@@ -26,6 +27,10 @@ function failure(code: string): string {
       return 'The language model wrote nothing. Try again.';
     case 'not_offered':
       return 'This server no longer offers a language model.';
+    case 'questions_not_allowed':
+      return 'The owner no longer lets viewers ask questions through this link.';
+    case 'service_not_allowed':
+      return 'You haven’t been given the language model on this server.';
     case 'upstream_rejected':
     case 'upstream_error':
     case 'upstream_unreachable':
@@ -60,9 +65,13 @@ function coverage(answer: Message): string | null {
  * streams in; the round is then saved, with the earlier rounds sent along as
  * the conversation, as in the app. *Stop* saves nothing, and a failure keeps
  * the question in the field. *Clear* removes every question and answer.
+ * On a shared session (#196), `shared` names the link: the viewer's own
+ * questions are asked through it and saved for them alone, and there is no
+ * *Clear*.
  */
-export function QaPanel({ syncId, questions, ask }: { syncId: string; questions: Message[]; ask: boolean }) {
+export function QaPanel({ syncId, questions, ask, shared }: { syncId: string; questions: Message[]; ask: boolean; shared?: { token: string } | null }) {
   const editor = useSessionEditor();
+  const router = useRouter();
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState(false);
   // The round being answered, kept on show until the page has it saved.
@@ -71,12 +80,12 @@ export function QaPanel({ syncId, questions, ask }: { syncId: string; questions:
   const abort = useRef<AbortController | null>(null);
 
   const rounds = pairs(questions);
-  const canAsk = !!editor && ask;
+  const canAsk = (!!editor || !!shared) && ask;
   const shown = live && (running || live.base === questions) ? live : null;
 
   const run = async () => {
     const question = draft.trim();
-    if (!editor || !question || running) return;
+    if ((!editor && !shared) || !question || running) return;
     const controller = new AbortController();
     abort.current = controller;
     setRunning(true);
@@ -84,19 +93,30 @@ export function QaPanel({ syncId, questions, ask }: { syncId: string; questions:
     setError(null);
     let outcome: string | null = 'unknown';
     try {
-      const res = await fetch(`/api/web/v1/sessions/${encodeURIComponent(syncId)}/questions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ baseRevision: editor.revision(), question }),
-        signal: controller.signal,
-      });
+      const res = shared
+        ? await fetch(`/api/web/v1/shared/${encodeURIComponent(shared.token)}/questions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question }),
+            signal: controller.signal,
+          })
+        : await fetch(`/api/web/v1/sessions/${encodeURIComponent(syncId)}/questions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ baseRevision: editor!.revision(), question }),
+            signal: controller.signal,
+          });
       const refused = await readEvents<Event>(res, (event) => {
         if (event.text !== undefined) setLive((l) => l && { ...l, text: event.text! });
         if (event.error) outcome = event.error;
-        if (event.done && event.revision !== undefined) {
+        if (event.done && shared) {
           outcome = null;
           setDraft('');
-          editor.saved(event.revision);
+          router.refresh();
+        } else if (event.done && event.revision !== undefined) {
+          outcome = null;
+          setDraft('');
+          editor?.saved(event.revision);
         }
       });
       if (refused) outcome = refused;
@@ -105,7 +125,7 @@ export function QaPanel({ syncId, questions, ask }: { syncId: string; questions:
     }
     abort.current = null;
     setRunning(false);
-    if (outcome === 'conflict') editor.markStale();
+    if (outcome === 'conflict') editor?.markStale();
     if (outcome || controller.signal.aborted) setLive(null);
     if (outcome) setError(failure(outcome));
   };
@@ -158,7 +178,7 @@ export function QaPanel({ syncId, questions, ask }: { syncId: string; questions:
             rows={2}
             maxLength={4000}
             value={draft}
-            placeholder="Ask about this conversation…"
+            placeholder={shared ? 'Ask about this conversation; only you see your questions…' : 'Ask about this conversation…'}
             aria-label="Ask about this conversation"
             readOnly={running}
             onChange={(event) => setDraft(event.target.value)}

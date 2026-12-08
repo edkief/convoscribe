@@ -107,13 +107,15 @@ export function ShareRow({ share, showTitle, onRevoked }: { share: ShareItem; sh
 /**
  * The session page's *Share* (#195): a dialog listing the session's links,
  * each to copy or revoke, and making a new one, with the recording or
- * without. Anyone signed in to this server who has a link can read the
- * session; revoking it cuts them off.
+ * without, and, where the server offers a language model, letting viewers
+ * ask questions (#196). Anyone signed in to this server who has a link can
+ * read the session; revoking it cuts them off.
  */
-export function ShareButton({ syncId, hasAudio }: { syncId: string; hasAudio: boolean }) {
+export function ShareButton({ syncId, hasAudio, questions }: { syncId: string; hasAudio: boolean; questions: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [shares, setShares] = useState<ShareItem[] | null>(null);
   const [includeAudio, setIncludeAudio] = useState(true);
+  const [allowQuestions, setAllowQuestions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ url: string; copied: boolean } | null>(null);
@@ -142,7 +144,7 @@ export function ShareButton({ syncId, hasAudio }: { syncId: string; hasAudio: bo
       const res = await fetch('/api/web/v1/shares', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ syncId, includeAudio: hasAudio && includeAudio, allowQuestions: false }),
+        body: JSON.stringify({ syncId, includeAudio: hasAudio && includeAudio, allowQuestions: questions && allowQuestions }),
       });
       if (!res.ok) throw new Error(String(res.status));
       const share = (await res.json()) as ShareItem;
@@ -173,6 +175,15 @@ export function ShareButton({ syncId, hasAudio }: { syncId: string; hasAudio: bo
                 <input type="radio" name="share-audio" checked={!includeAudio} onChange={() => setIncludeAudio(false)} /> Everything except the recording
               </label>
             </fieldset>
+          )}
+          {questions && (
+            <label className="share-check">
+              <input type="checkbox" checked={allowQuestions} onChange={(e) => setAllowQuestions(e.target.checked)} />
+              <span>
+                Viewers may ask questions about it
+                <span className="muted"> · answered by this server’s language model, seen only by the viewer who asked</span>
+              </span>
+            </label>
           )}
           <button type="button" className="button primary" onClick={create} disabled={busy}>
             <IconLink size={16} /> {busy ? 'Making link…' : 'Make link'}
