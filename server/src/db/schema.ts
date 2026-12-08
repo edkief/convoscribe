@@ -387,3 +387,27 @@ export const shareViews = pgTable(
   },
   (t) => [primaryKey({ columns: [t.shareId, t.viewer] }), index('share_views_viewer').on(t.viewer)],
 );
+
+/**
+ * A viewer's questions about a shared session and their answers (#196),
+ * private to that viewer: never written to the owner's manifest. They go
+ * with the share.
+ */
+export const shareMessages = pgTable(
+  'share_messages',
+  {
+    id: serial('id').primaryKey(),
+    shareId: text('share_id')
+      .notNull()
+      .references(() => shares.id, { onDelete: 'cascade' }),
+    viewer: text('viewer').notNull(),
+    /** `USER` or `ASSISTANT`, as in a manifest's Q&A messages. */
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    /** For an answer from excerpts of a long transcript: the time they covered, of the whole. */
+    coveredMs: bigint('covered_ms', { mode: 'number' }),
+    totalMs: bigint('total_ms', { mode: 'number' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('share_messages_share_viewer').on(t.shareId, t.viewer, t.id)],
+);
