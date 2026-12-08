@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, isNotNull, lt, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { documentBlobs, documents, sessionIndex } from '@/db/schema';
+import { documentBlobs, documents, sessionIndex, shares } from '@/db/schema';
 import { blobKeys, blobStore } from './blob-store';
 import { missingBlobs } from './blobs';
 import { db, type Db } from './db';
@@ -362,6 +362,8 @@ async function purgeKept(tx: Pick<Db, 'delete'>, owner: string, syncId: string) 
     .delete(documentBlobs)
     .where(and(eq(documentBlobs.owner, owner), eq(documentBlobs.kind, 'session'), eq(documentBlobs.syncId, syncId)));
   await tx.delete(sessionIndex).where(and(eq(sessionIndex.owner, owner), eq(sessionIndex.syncId, syncId)));
+  // Its share links (#195), and with them every viewer's entry.
+  await tx.delete(shares).where(and(eq(shares.owner, owner), eq(shares.syncId, syncId)));
 }
 
 /** A document's index row, or null. */

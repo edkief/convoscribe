@@ -78,6 +78,13 @@
       "when": 1796108546340,
       "tag": "0010_passage_vectors",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796766597814,
+      "tag": "0011_shares",
+      "breakpoints": true
     }
   ]
 }

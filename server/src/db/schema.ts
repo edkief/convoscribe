@@ -346,3 +346,44 @@ export const passageIndexState = pgTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.syncId] })],
 );
+
+/**
+ * A link to one of an owner's sessions (#195), for other users of this server
+ * to read it. The token is the link's secret: random, 256 bits, kept as-is
+ * so the owner can copy the link again. `id` names the share to its owner,
+ * for revoking, without putting the token in URLs that get logged. A share
+ * opens only while its session is live; revoking deletes the row, and
+ * purging the session from the trash deletes its shares.
+ */
+export const shares = pgTable(
+  'shares',
+  {
+    id: text('id').primaryKey(),
+    token: text('token').notNull().unique(),
+    owner: text('owner').notNull(),
+    syncId: text('sync_id').notNull(),
+    /** Whether viewers may play and download the recording. */
+    includeAudio: boolean('include_audio').notNull(),
+    /** Whether viewers may ask questions about the session (#196). */
+    allowQuestions: boolean('allow_questions').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('shares_owner_sync_id').on(t.owner, t.syncId)],
+);
+
+/**
+ * Who opened a share (#195): a viewer's *Shared with me* list. Goes with the
+ * share.
+ */
+export const shareViews = pgTable(
+  'share_views',
+  {
+    shareId: text('share_id')
+      .notNull()
+      .references(() => shares.id, { onDelete: 'cascade' }),
+    viewer: text('viewer').notNull(),
+    firstOpenedAt: timestamp('first_opened_at', { withTimezone: true }).notNull().defaultNow(),
+    lastOpenedAt: timestamp('last_opened_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.shareId, t.viewer] }), index('share_views_viewer').on(t.viewer)],
+);
