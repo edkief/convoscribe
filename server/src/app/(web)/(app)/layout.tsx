@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from 'react';
 import { env } from '@/lib/env';
 import { formatBytes, initials } from '@/lib/format';
 import { countSessions, listTags, storageUsed } from '@/lib/session-index';
+import { sharingOffered } from '@/lib/shares';
 import { countTrash } from '@/lib/trash';
 import { requireIdentity } from '@/lib/web-identity';
 import { IconDatabase, IconKey, IconLogOut, LogoMark } from '../_components/Icons';
@@ -39,7 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <span>ConvoScribe</span>
         </Link>
         <Suspense fallback={null}>
-          <SidebarNav total={total} tags={tags} trash={trash} isAdmin={isAdmin} />
+          <SidebarNav total={total} tags={tags} trash={trash} isAdmin={isAdmin} sharing={sharingOffered()} />
         </Suspense>
         <div className="side-foot">
           {/* The recording in progress (#175); it goes on while you browse. */}
@@ -67,7 +68,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               <span className="sub">{proxy ? 'Signed in' : 'Signed in on this server'}</span>
             </span>
             {/* Narrow screens hide the sidebar's links; talking points, search, the trash and admin pages stay a tap away. */}
-            <NarrowNav isAdmin={isAdmin} />
+            <NarrowNav isAdmin={isAdmin} sharing={sharingOffered()} />
             {canSignOut && (
               <form method="post" action="/api/web/v1/sign-out">
                 <button type="submit" className="icon-button" title="Sign out" aria-label="Sign out">
