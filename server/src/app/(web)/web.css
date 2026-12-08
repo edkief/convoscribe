@@ -3075,3 +3075,109 @@ button.t-mark-time:hover {
 .offline-shell .notice {
   margin: 0 0 1.25rem;
 }
+
+/* Sharing a session by link (#195) */
+
+.share-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+}
+
+.share-dialog .dialog-body {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.share-options {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.share-options legend {
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+}
+
+.share-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-2);
+}
+
+.share-dialog .button.primary {
+  justify-self: start;
+}
+
+.share-made {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.share-heading {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+}
+
+.share-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.share-info {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.share-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.share-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.share-section {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.share-section h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.share-banner {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .share-row {
+    flex-wrap: wrap;
+  }
+}

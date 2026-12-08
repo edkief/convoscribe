@@ -3477,6 +3477,52 @@ three. About 3 GB free.
   `encoderMs` and the decoder's ms/step are no worse than the old
   build's reports on #184; **post both on #186**.
 
+## 76. Share a conversation by link in the web app (issue #195)
+
+Use a deployed sync server behind authz-proxy, with two users (Alice and
+Bob) who can both sign in, and a synced session of Alice's that has a
+recording. Use two browsers (or a private window) so both stay signed in.
+
+**Steps**
+
+1. As Alice, open the session and press *Share*. Choose *Everything, with
+   the recording* and *Make link*. Make a second link with *Everything except
+   the recording*.
+2. As Bob, open the first link. Play the recording, tap a line, and download
+   the transcript and the recording.
+3. As Bob, open the second link. Try the *Download* menu.
+4. As Bob, open *Shared* in the sidebar (the share icon at the top on a
+   phone-width window).
+5. As Alice, open her own link.
+6. As Alice, open *Shared*. *Copy link* on the first link, then revoke it.
+7. As Bob, reload the first link's page and *Shared*.
+8. As Alice, delete the session, then as Bob open the second link. As Alice
+   restore it from the trash, and as Bob open it again.
+9. Sign out as Bob and open the second link.
+10. On a server in `api-key` mode, open a session.
+
+**Expected**
+
+- Step 1: *Link copied.* shows the new link (`/s/` and 43 characters). Both
+  links are listed in the dialog, the second as *Transcript, no recording*.
+- Step 2: the page says *Shared by alice…*, with transcript, summary, tabs and
+  player, and no pencil, *Delete*, *Share*, *Summarise*, *Suggest title* or
+  question field. Playback and downloads work.
+- Step 3: no player, and the *Download* menu has only the transcript and
+  subtitles. The banner says the recording isn't shared.
+- Step 4: *Shared with me* lists the session, with Alice's name.
+- Step 5: Alice lands on her own session page, not the read-only one.
+- Step 6: *Shared by you* lists both links, each opened by 1 person. The
+  copied text is the link. After *Revoke*, the link is gone from the list.
+- Step 7: the first link is *not found*; *Shared with me* still lists the
+  session through the second link.
+- Step 8: while the session is in the trash the link is *not found*, and
+  Alice's *Shared by you* says the link isn't opening. After the restore it
+  opens again.
+- Step 9: the proxy asks Bob to sign in, then the session opens.
+- Step 10: there's no *Share* button and no *Shared* link; `/shared` is *not
+  found*.
+
 ## Troubleshooting
 
 ### 1. QNN errors (DSP not reachable)

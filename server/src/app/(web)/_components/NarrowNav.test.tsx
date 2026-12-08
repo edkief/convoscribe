@@ -7,8 +7,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => path }));
 const { NarrowNav } = await import('./NarrowNav');
 
 /** Each link's label, `*` marking the current one. */
-const links = (isAdmin: boolean) =>
-  [...renderToStaticMarkup(<NarrowNav isAdmin={isAdmin} />).matchAll(/<a [^>]*>/g)].map(([tag]) => {
+const links = (isAdmin: boolean, sharing = false) =>
+  [...renderToStaticMarkup(<NarrowNav isAdmin={isAdmin} sharing={sharing} />).matchAll(/<a [^>]*>/g)].map(([tag]) => {
     const label = /aria-label="([^"]+)"/.exec(tag)?.[1];
     return tag.includes('aria-current="page"') ? `${label}*` : label;
   });
@@ -32,5 +32,11 @@ describe('NarrowNav (#110)', () => {
     expect(links(false)).toEqual(['Record', 'Ask across sessions*', 'Talking points', 'Search', 'Trash']);
     path = '/record';
     expect(links(false)).toEqual(['Record*', 'Ask across sessions', 'Talking points', 'Search', 'Trash']);
+  });
+
+  it('links to sharing (#195) only where the server offers it', () => {
+    expect(links(false, true)).toEqual(['Record', 'Ask across sessions', 'Talking points', 'Search', 'Shared', 'Trash']);
+    path = '/shared';
+    expect(links(false, true)).toEqual(['Record', 'Ask across sessions', 'Talking points', 'Search', 'Shared*', 'Trash']);
   });
 });

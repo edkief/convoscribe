@@ -13,7 +13,9 @@ read, search, play and download your sessions (#83), delete them, and restore
 them from the trash (#81, see *Trash and clean-up* below). Admins also see who uses
 the server and how much they store, whether its storage and the services it
 offers can be reached, run clean-up, set quotas, and choose what each user may
-use (#82, #145, see *Admin pages* below).
+use (#82, #145, see *Admin pages* below). Behind authz-proxy, users can share
+a session with other users by link, read-only (#195, see *Sharing a session*
+below).
 
 It can also offer its users a language model and a transcription server
 (#93, see *Language model and transcription* below), so devices reach them
@@ -105,6 +107,9 @@ a phone the bar shows the logo without the name, so every button fits.
   device, the most recently deleted first, each with when it was deleted
   and when it goes for good. *Restore* brings one back; *Empty trash*
   removes them all for good.
+- **Shared** (`/shared`, #195, `authz-proxy` mode only): sessions other users
+  shared with you, and the links you made to yours. See *Sharing a session*,
+  below.
 
 A manifest from a newer app version is shown as far as the server
 understands it, with a note.
@@ -398,6 +403,42 @@ it is done, or none if nothing changed. *Stop*, or closing the page, cancels
 it and saves nothing, including the notes already written. If the session
 changed in the meantime, nothing is saved and the page asks you to reload.
 
+### Sharing a session
+
+Behind authz-proxy, the owner of a session can give other users of this
+server a link to read it (#195). In `api-key` mode there is one user, so
+sharing isn't offered: there is no *Share* button or *Shared* page, and the
+share routes answer `404`.
+
+- **Making a link.** *Share* on a session page opens a dialog with the
+  session's links. *Make link* creates a new one and copies it. If the session
+  has a recording, choose whether viewers get it: *everything*, or
+  *everything except the recording*. A session can have several links, each
+  with its own choice, and each revoked on its own. Devices make and revoke
+  links through the sync API (below).
+- **The link** is `https://<server>/s/<token>`. The token is 32 random bytes in
+  base64url (256 bits). The server keeps it (`shares.token`) so the owner can
+  copy the link again. Opening it needs a sign-in to this server, so a leaked
+  link reveals nothing to anyone without an account.
+- **The shared page** shows what the owner's page shows: transcript,
+  summaries, talking points, action items, marks and the owner's questions
+  and answers, with downloads of the transcript. It never offers editing,
+  deleting or any language-model action. The recording plays and downloads
+  only when the link includes it; otherwise its URLs answer `404`. The page
+  sends no `Referer` (so the token doesn't reach sites it links to) and asks
+  not to be indexed. The owner opening their own link goes to their session
+  page. Viewers don't need sync (#145): the link is what lets them in.
+- **Shared with me.** Opening someone else's link records it
+  (`share_views`), and the *Shared* page lists it until the link stops
+  opening. The same page lists *Shared by you*: every link you made, with
+  what it shares, how many people opened it, *Copy link* and *Revoke*.
+- **Revoking** deletes the link and every viewer's entry at once; the next
+  request through it is `404`. A link to a session in the trash doesn't open,
+  and opens again if the session is restored. Purging the session from the
+  trash deletes its links.
+- **Questions.** Each link also stores whether viewers may ask questions
+  (`allowQuestions`). It takes effect with #196.
+
 ### Admin pages
 
 For admins only (#82): in `api-key` mode the one user, behind authz-proxy
@@ -515,6 +556,18 @@ all be stored first.
 | `DELETE /api/sync/v1/documents/<kind>/<syncId>` | `Sync-Base-Revision`; `Sync-Duration-Ms`, the length of the deleted version (optional) | `200`, leaving a tombstone (`deleted: true`, a new revision); a session goes to the trash for 30 days. Deleting again is `200`. From a stale base revision the delete wins unless the current recording is longer than `Sync-Duration-Ms`, else `409` with `current`; without the header a stale delete is `409`. `404` if unknown |
 | `GET /api/sync/v1/changes?since=<seq>&limit=<n>` | `limit` 1 to 500, default 100 | `{"changes":[…], "next", "more"}`: index entries written after `since`, oldest first. Pass `next` as `since` while `more` is true |
 
+**Share links** (#195) are offered behind authz-proxy (`sharing` in
+`/config`); otherwise each answers `404 not_offered`. A share is `{"id",
+"syncId", "title", "url", "includeAudio", "allowQuestions", "createdAt",
+"viewers", "available"}`: `url` is the full link, `viewers` how many other
+users opened it, `available` false while the session is in the trash.
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `GET /api/sync/v1/shares` | `?syncId=` for one session's | `200 {"shares":[…]}`, the newest first |
+| `POST /api/sync/v1/shares` | JSON `{"syncId", "includeAudio", "allowQuestions"}` | `201` with the share. `404` for a session the caller doesn't have, or deleted; `400 invalid_body` |
+| `DELETE /api/sync/v1/shares/<id>` | | `204`; `404` for a share the caller doesn't have |
+
 **Language model and transcription** (#93) are offered when the operator
 sets `LLM_UPSTREAM_URL` or `ASR_UPSTREAM_URL` (see *Configuration*), and a
 decision service (#101) with `DECISION_UPSTREAM_URL`. The
@@ -526,7 +579,7 @@ key as the API key.
 
 | Endpoint | Passed to the upstream as |
 |---|---|
-| `GET /api/sync/v1/config` | Not passed on. `200 {"llm": {"model", "jobs": true} \| null, "transcription": {"model"} \| null, "decision": {"model"} \| null, "embedding": {"model", "modelId"} \| null}`: what this server offers the caller, `model` being `LLM_MODEL`, `ASR_MODEL`, `DECISION_MODEL` or `EMBEDDING_MODEL` (null when not set), `jobs` that the language model also runs jobs (#179, below), and `modelId` the id the server's vectors carry, as `vectors` documents name theirs (#180). The embeddings service comes with the language model; a service the caller wasn't given is null (#145), and the route answers users without sync too. It never names an upstream address or key. An older server answers `404`, meaning it offers nothing |
+| `GET /api/sync/v1/config` | Not passed on. `200 {"llm": {"model", "jobs": true} \| null, "transcription": {"model"} \| null, "decision": {"model"} \| null, "embedding": {"model", "modelId"} \| null, "sharing"}`: what this server offers the caller, `model` being `LLM_MODEL`, `ASR_MODEL`, `DECISION_MODEL` or `EMBEDDING_MODEL` (null when not set), `jobs` that the language model also runs jobs (#179, below), and `modelId` the id the server's vectors carry, as `vectors` documents name theirs (#180), and `sharing` (a boolean) whether the caller can share sessions by link (#195): only behind authz-proxy, and for a user given sync. The embeddings service comes with the language model; a service the caller wasn't given is null (#145), and the route answers users without sync too. It never names an upstream address or key. An older server answers `404`, meaning it offers nothing |
 | `GET /api/ai/v1/llm/models` | `GET <LLM_UPSTREAM_URL>/models` |
 | `POST /api/ai/v1/llm/chat/completions` | `POST <LLM_UPSTREAM_URL>/chat/completions` |
 | `GET /api/ai/v1/asr/models` | `GET <ASR_UPSTREAM_URL>/models` |
@@ -608,7 +661,7 @@ they finish.
 sign-in (a Bearer key works too), answer `401` without it, and refuse a
 `POST`, `PUT`, `PATCH` or `DELETE` whose `Origin` is not this server (`X-Forwarded-Host`,
 else `Host`) with `403 cross_site`. Another owner's session or list is `404`. Every route
-but sign-in, sign-out and the admin API needs sync (#145), and the model
+but sign-in, sign-out, the admin API and the `shared/<token>` routes needs sync (#145), and the model
 actions the model they use; without it, `403 service_not_allowed`.
 
 | Endpoint | Request | Response |
@@ -641,6 +694,11 @@ actions the model they use; without it, `403 service_not_allowed`.
 | `POST /api/web/v1/sessions/<syncId>/summary` | JSON `{"baseRevision": n, "template"?: key, "zone"?: tz}`: a template key (`meeting`, …, or `user:<name>`; else the session's, else Meeting) and the browser's IANA time zone (#117) | NDJSON, one event a line: `{"step": {"part","parts"} \| "combining" \| "writing"}` while a long transcript is summarised in parts, `{"step": "naming"}` while a session with its default title is named (#119), `{"text"}` with the summary so far (without its action items), then `{"done": true, "revision"}` once saved or `{"error"}`: `conflict` if the session changed meanwhile, `empty_reply`, or an upstream code as for the AI proxy. Nothing is saved without `done`. Before the stream starts: `404 not_offered` without a language model, `409 conflict`, `422 newer_schema` or `empty_transcript`, `404` if unknown or deleted |
 | `POST /api/web/v1/sessions/<syncId>/restore` | | `200 {"syncId","revision"}`: the session is live again as a new revision. `404 not_in_trash` once purged, after 30 days, or for a session deleted before the trash existed |
 | `DELETE /api/web/v1/trash` | | `200 {"purged"}`: every session in the trash removed for good |
+| `GET /api/web/v1/shares` | `?syncId=` for one session's | As `GET /api/sync/v1/shares` (#195) |
+| `POST /api/web/v1/shares` | JSON `{"syncId", "includeAudio", "allowQuestions"}` | As `POST /api/sync/v1/shares` |
+| `DELETE /api/web/v1/shares/<id>` | | As `DELETE /api/sync/v1/shares/<id>` |
+| `GET /api/web/v1/shared/<token>/audio` | Any signed-in user; as the session's `audio` | The recording of a shared session (#195); `404` when the link leaves it out, is revoked, or its session is in the trash |
+| `GET /api/web/v1/shared/<token>/transcript/<format>` | Any signed-in user | The transcript of a shared session, as the session's `transcript` route |
 | `GET /api/web/v1/admin/users` | Admin | `200 {"users":[{"owner","sessions","trashed","bytes","quotaBytes","services","firstSeenAt","lastSeenAt"}]}`; `services` is null for a user on the default (#145) |
 | `PUT /api/web/v1/admin/users` | Admin. JSON `{"owner", "quotaBytes"?: n, "services"?: [...]}`, at least one of them: `quotaBytes` null for no limit, `services` a list of `sync`, `llm`, `asr`, `decision`, or null for the default (#145) | `200` with the same, `400 invalid_body` for an unknown service, `404 unknown_owner` for someone not seen |
 | `GET /api/web/v1/admin/status` | Admin | `200 {"postgres":{"ok","latencyMs"},"s3":{"ok","latencyMs"},"authzProxy","llm","asr","decision","storage":{"live","trash","unreferenced","uploads","total"}}`: `authzProxy` is `{"ok","latencyMs"}` in that mode, each upstream `{"ok","latencyMs","model"}`, and either null when not configured (#145); `storage` is null while Postgres is down |
