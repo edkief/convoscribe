@@ -2,6 +2,7 @@ import { servicesOf } from '@/lib/access';
 import { upstreamOf } from '@/lib/ai-proxy';
 import { authed } from '@/lib/http';
 import { embeddingModelId } from '@/lib/semantic/embedder';
+import { sharingOffered } from '@/lib/shares';
 
 /**
  * What this server offers a connected device (#93): its language model,
@@ -15,6 +16,8 @@ import { embeddingModelId } from '@/lib/semantic/embedder';
  * on this server; no upstream address or key is ever sent. An older server
  * answers 404 here, meaning it offers nothing. A service the user was not
  * given (#145) is not offered to them; every user may ask, sync or not.
+ * `sharing` says whether sessions can be shared by link (#195): with several
+ * users only, behind authz-proxy, and to a user given sync.
  */
 export async function GET(req: Request) {
   return authed(req, null, async (owner) => {
@@ -32,6 +35,7 @@ export async function GET(req: Request) {
         transcription: offer('asr'),
         decision: offer('decision'),
         embedding: embedding && { model: embedding.model ?? null, modelId: embeddingModelId() },
+        sharing: sharingOffered() && services.has('sync'),
       },
       { headers: { 'cache-control': 'no-store' } },
     );
